@@ -14,6 +14,8 @@ final class GridController: NSObject, UICollectionViewDataSource {
     let editor = GridEditor()
     var draggedColumn: Int?
     weak var collectionView: UICollectionView?
+    /// The last reveal request scrolled to.
+    private var revealedID: Int?
 
     func apply(to collectionView: UICollectionView) {
         guard let layout = collectionView.collectionViewLayout as? GridLayout else { return }
@@ -25,6 +27,19 @@ final class GridController: NSObject, UICollectionViewDataSource {
         layout.invalidateLayout()
         // ponytail: full reload. Update visible cells if a large edit stalls.
         collectionView.reloadData()
+        revealIfRequested(in: collectionView)
+    }
+
+    /// Focuses and scrolls to the cell find or Go to Row asked for, once.
+    private func revealIfRequested(in collectionView: UICollectionView) {
+        guard let request = document?.revealRequest, request.id != revealedID,
+              let displayRow = presenter?.displayRow(forModelRow: request.position.row) else { return }
+        revealedID = request.id
+        let column = min(max(request.position.column, 0), max((presenter?.numberOfColumns ?? 1) - 1, 0))
+        focus = GridFocus(displayRow: displayRow, column: column)
+        collectionView.layoutIfNeeded()
+        collectionView.scrollToItem(at: IndexPath(item: column, section: displayRow),
+                                    at: [.centeredHorizontally, .centeredVertically], animated: false)
     }
 
     /// Drops a focus that the document no longer backs: a cleared selection or

@@ -422,11 +422,40 @@ fn a_modal_blocks_the_filter_shortcuts() {
 }
 
 #[test]
-fn a_large_document_never_shows_the_filter_bar() {
+fn a_large_document_filters_through_the_bar_in_the_background() {
+    let directory = tempfile::tempdir().expect("temporary directory");
+    let path = directory.path().join("large.csv");
+    std::fs::write(&path, CSV).expect("the fixture is written");
+    let document = support::large_ready(&path);
+    let header = document.configuration().first_row_as_header;
+
+    let mut fixture = open(Fixture::new(
+        document,
+        MemoryStorage::new(b""),
+        Default::default(),
+    ));
+    type_value(&mut fixture, 0, "ap");
+    fixture.get_by_label("Apply All").click();
+    for _ in 0..1_000 {
+        fixture.run();
+        if fixture.with_document(|document| document.filter_progress().is_none()) {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(1));
+    }
+
+    let expected = if header { vec![0, 2] } else { vec![1, 3] };
+    assert_eq!(visible_rows(&fixture), Some(expected));
+}
+
+#[test]
+fn a_large_document_hides_the_filter_bar_while_indexing() {
     let directory = tempfile::tempdir().expect("temporary directory");
     let path = directory.path().join("large.csv");
     std::fs::write(&path, CSV).expect("the fixture is written");
     let mut document = support::large_ready(&path);
+    document.force_indexing_state_for_test(0.5);
+    document.poll_large_indexing();
     document.row_filter_mut().is_bar_visible = true;
 
     let mut fixture = Fixture::new(document, MemoryStorage::new(b""), Default::default());
@@ -434,6 +463,6 @@ fn a_large_document_never_shows_the_filter_bar() {
 
     assert!(
         fixture.query_by_label("Apply All").is_none(),
-        "large mode hides the filter bar even when the flag is set"
+        "indexing hides the filter bar even when the flag is set"
     );
 }

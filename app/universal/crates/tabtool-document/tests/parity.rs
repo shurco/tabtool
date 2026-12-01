@@ -62,6 +62,7 @@ const PLAN_FILES: &[&str] = &[
     "TabToolTests/CSVDocumentRenamingTests.swift",
     "TabToolTests/RowFilterModelTests.swift",
     "TabToolTests/CSVDocumentFilteringTests.swift",
+    "TabToolTests/CSVDocumentFindingTests.swift",
     "TabToolTests/CSVDocumentLargeTests.swift",
     "TabToolTests/CSVDocumentLargeEditingTests.swift",
     "TabToolTests/CSVDocumentLargeSavingTests.swift",
@@ -504,6 +505,35 @@ const PORTED: &[SwiftFile] = &[
         }],
     },
     SwiftFile {
+        file: "TabToolTests/CSVDocumentFindingTests.swift",
+        cases: &[
+            "findNextSelectsAndRevealsMatchesInOrder",
+            "findStartsFromTheSelectedRow",
+            "aMissingQueryReportsNotFound",
+            "findSkipsRowsTheFilterHides",
+            "goToRowSelectsTheNumberedRow",
+            "goToRowReportsRowsOutOfRangeOrHidden",
+            "findSearchesALargeFileIncludingEdits",
+            "closingTheBarCancelsTheSearch",
+        ],
+        rust: &[RustTarget {
+            path: "tests/find.rs",
+            tests: &[
+                "find_next_walks_the_cells_in_reading_order_and_wraps",
+                "find_previous_walks_backwards",
+                "find_starts_at_the_selected_row_unless_it_is_the_last_match",
+                "a_missing_query_reports_not_found_and_an_empty_query_does_nothing",
+                "changing_the_query_forgets_the_match_and_the_status",
+                "find_skips_rows_the_filter_hides",
+                "go_to_row_selects_and_reveals_the_numbered_row",
+                "go_to_row_reports_numbers_outside_the_table",
+                "go_to_row_reports_a_row_the_filter_hides",
+                "a_large_find_runs_in_the_background_and_sees_edits",
+                "a_query_change_or_closing_the_bar_cancels_a_large_find",
+            ],
+        }],
+    },
+    SwiftFile {
         file: "TabToolTests/CSVDocumentFilteringTests.swift",
         cases: &[
             "applyAllFiltersEvaluatesTheCurrentTable",
@@ -550,7 +580,7 @@ const PORTED: &[SwiftFile] = &[
             RustTarget {
                 path: "src/document.rs",
                 tests: &[
-                    "large_documents_cannot_filter_or_toggle_the_bar",
+                    "large_documents_without_a_ready_source_cannot_filter_or_toggle_the_bar",
                     "a_loading_document_cannot_filter",
                 ],
             },

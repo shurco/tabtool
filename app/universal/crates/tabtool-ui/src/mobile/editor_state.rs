@@ -4,9 +4,10 @@ use std::time::Instant;
 
 use egui::Rect;
 use tabtool_core::ColumnId;
-use tabtool_document::DocumentNotice;
+use tabtool_document::{DocumentNotice, FindField};
 
 use super::MobileToolbarResponse;
+use crate::find::FindAction;
 use crate::grid::{GridAction, GridEditRequest, MoveDirection};
 
 /// The cell or column header the native editor edits.
@@ -21,6 +22,8 @@ pub enum MobileEditTarget {
     },
     /// A column header, addressed by its stable identity.
     Column(ColumnId),
+    /// A field of the find bar.
+    Find(FindField),
 }
 
 /// One native text-editing session.
@@ -48,6 +51,9 @@ pub struct MobileEditorState {
     pub last_editor_rect: Option<Rect>,
     /// The screen rectangle the grid occupied in the last frame.
     pub grid_rect: Rect,
+    /// The screen rectangles of the find bar's search and row fields in the
+    /// last frame; nothing while the bar is hidden.
+    pub find_rects: [Rect; 2],
     pub(crate) pending: Option<PendingWork>,
     pub(crate) deferred_toolbar: Option<MobileToolbarResponse>,
     pub(crate) deferred_format_bar: bool,
@@ -61,6 +67,7 @@ impl Default for MobileEditorState {
             last_stale_check: None,
             last_editor_rect: None,
             grid_rect: Rect::NOTHING,
+            find_rects: [Rect::NOTHING; 2],
             pending: None,
             deferred_toolbar: None,
             deferred_format_bar: false,
@@ -77,6 +84,10 @@ pub(crate) struct PendingWork {
     pub move_to: Option<MoveDirection>,
     pub undo: bool,
     pub show_format_bar: bool,
+    /// A find bar field to edit.
+    pub open_find: Option<FindField>,
+    /// A find bar button.
+    pub find: Option<FindAction>,
 }
 
 impl PendingWork {
@@ -88,5 +99,7 @@ impl PendingWork {
             && self.move_to.is_none()
             && !self.undo
             && !self.show_format_bar
+            && self.open_find.is_none()
+            && self.find.is_none()
     }
 }

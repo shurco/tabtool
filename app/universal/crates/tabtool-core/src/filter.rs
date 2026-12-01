@@ -9,6 +9,8 @@ use std::cmp::Ordering;
 use regex::{Regex, RegexBuilder};
 use unicode_normalization::UnicodeNormalization;
 
+use crate::needle::CaseInsensitiveNeedle;
+use crate::parallel_scan;
 use crate::sort::{CellKey, cell_key};
 use crate::{ColumnId, CriterionId, RowSource};
 
@@ -112,14 +114,44 @@ impl RowFilter {
     /// case-insensitive text matching is locale-independent, so no locale is
     /// needed.
     pub fn matching_rows(&self, source: &dyn RowSource, decimal_mark: &str) -> Vec<usize> {
+        self.matching_rows_until(source, decimal_mark, |_| false)
+            .unwrap_or_default()
+    }
+
+    /// [`RowFilter::matching_rows`] that can be stopped.
+    ///
+    /// The rows are read in chunks on every core. `should_stop` runs on the
+    /// calling thread with the number of rows scanned so far, before each wave
+    /// of chunks and once at the end, so a long scan can report progress and
+    /// be cancelled. The scan returns `None` when it answers `true`.
+    pub fn matching_rows_until(
+        &self,
+        source: &dyn RowSource,
+        decimal_mark: &str,
+        should_stop: impl FnMut(usize) -> bool,
+    ) -> Option<Vec<usize>> {
         let matchers = self.active_matchers(source, decimal_mark);
-        (0..source.row_count())
-            .filter(|&row| {
-                matchers
-                    .iter()
-                    .all(|matcher| matcher.matches(&source.cell(row, matcher.column)))
-            })
-            .collect()
+        let chunks = parallel_scan::run(
+            source.row_count(),
+            should_stop,
+            |_: &[Vec<usize>]| false,
+            |range| {
+                let rows: Vec<usize> = range.collect();
+                let cells = source.cells_of_rows(&rows);
+                rows.into_iter()
+                    .zip(cells)
+                    .filter(|(_, cells)| {
+                        matchers.iter().all(|matcher| {
+                            cells
+                                .get(matcher.column)
+                                .is_some_and(|cell| matcher.matches(cell))
+                        })
+                    })
+                    .map(|(row, _)| row)
+                    .collect()
+            },
+        )?;
+        Some(chunks.concat())
     }
 
     /// Whether at least one criterion would narrow the rows of `source`.
@@ -168,8 +200,8 @@ impl ColumnMatcher {
 enum CellMatcher {
     IsEmpty,
     IsNotEmpty,
-    Contains(String),
-    NotContains(String),
+    Contains(CaseInsensitiveNeedle),
+    NotContains(CaseInsensitiveNeedle),
     BeginsWith(String),
     EndsWith(String),
     Regex(Regex),
@@ -185,8 +217,8 @@ impl CellMatcher {
         Some(match criterion.op {
             FilterOperator::IsEmpty => Self::IsEmpty,
             FilterOperator::IsNotEmpty => Self::IsNotEmpty,
-            FilterOperator::Contains => Self::Contains(folded(value)),
-            FilterOperator::NotContains => Self::NotContains(folded(value)),
+            FilterOperator::Contains => Self::Contains(CaseInsensitiveNeedle::new(value)),
+            FilterOperator::NotContains => Self::NotContains(CaseInsensitiveNeedle::new(value)),
             FilterOperator::BeginsWith => Self::BeginsWith(folded(value)),
             FilterOperator::EndsWith => Self::EndsWith(folded(value)),
             FilterOperator::MatchesRegex => Self::Regex(compile_regex(value)?),
@@ -206,8 +238,8 @@ impl CellMatcher {
         match self {
             Self::IsEmpty => is_blank(cell),
             Self::IsNotEmpty => !is_blank(cell),
-            Self::Contains(needle) => folded(cell).contains(needle),
-            Self::NotContains(needle) => !folded(cell).contains(needle),
+            Self::Contains(needle) => needle.is_found(cell),
+            Self::NotContains(needle) => !needle.is_found(cell),
             Self::BeginsWith(needle) => folded(cell).starts_with(needle),
             Self::EndsWith(needle) => folded(cell).ends_with(needle),
             Self::Regex(regex) => regex.is_match(cell),
@@ -274,7 +306,7 @@ fn compare(order: Ordering, op: FilterOperator) -> bool {
 /// Foundation compares text case-insensitively and treats composed and
 /// decomposed forms as equal, so both the cell and the criterion value are
 /// normalized to NFC before they are folded.
-fn folded(text: &str) -> String {
+pub(crate) fn folded(text: &str) -> String {
     let normalized: String = text.nfc().collect();
     normalized.to_lowercase().nfc().collect()
 }

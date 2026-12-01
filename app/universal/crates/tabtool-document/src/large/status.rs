@@ -13,7 +13,13 @@ impl Document {
     /// [`LargeStatus::Ready`]. A stale or saving document keeps its status.
     /// Rows are readable through [`Document::row_source`] throughout, but
     /// [`Document::can_edit_cells`] only turns true when the index is complete.
+    ///
+    /// A finished background filter scan or find is published here too, and an
+    /// applied filter is re-run when the index becomes complete, so a reload
+    /// filters the new rows.
     pub fn poll_large_indexing(&mut self) {
+        self.poll_filter_job();
+        self.poll_find_job();
         if matches!(
             self.large_status,
             LargeStatus::Stale { .. } | LargeStatus::Saving(_)
@@ -36,7 +42,11 @@ impl Document {
             LargeStatus::Indexing(large.source.indexing_fraction())
         };
         self.phase = DocumentPhase::Ready;
+        let became_ready = status == LargeStatus::Ready && self.large_status != LargeStatus::Ready;
         self.large_status = status;
+        if became_ready {
+            self.refresh_filter();
+        }
     }
 
     /// Marks the document stale when the file changed on disk since it was

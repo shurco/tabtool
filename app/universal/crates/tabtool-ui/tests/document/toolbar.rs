@@ -182,7 +182,7 @@ fn a_filtered_view_disables_row_structure_but_keeps_columns() {
 }
 
 #[test]
-fn large_mode_disables_structure_export_and_filter() {
+fn large_mode_disables_structure_and_export_but_not_filter() {
     let directory = tempfile::tempdir().expect("temporary directory");
     let path = directory.path().join("large.csv");
     std::fs::write(&path, b"a,b\n1,2\n3,4\n").expect("fixture file is written");
@@ -200,10 +200,10 @@ fn large_mode_disables_structure_export_and_filter() {
         "Add Column Right",
         "Delete Selection",
         "Export",
-        "Show Filter",
     ] {
         assert!(is_disabled(&fixture, label), "{label} must be disabled");
     }
+    assert!(!is_disabled(&fixture, "Show Filter"));
 }
 
 #[test]

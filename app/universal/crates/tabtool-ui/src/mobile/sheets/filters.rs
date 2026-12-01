@@ -55,6 +55,12 @@ impl FiltersSheet {
         }
 
         if !document.can_filter() {
+            // A large file filters once its index is complete and current.
+            let unavailable = if document.is_large_mode() {
+                "Wait for indexing to finish, or reload the file if it changed on disk."
+            } else {
+                "Not available in large file mode."
+            };
             let response = sheet(
                 ui.ctx(),
                 "mobile-filters-sheet",
@@ -64,7 +70,7 @@ impl FiltersSheet {
                 |ui| {
                     ui.add_space(8.0);
                     ui.label(
-                        RichText::new(tr(language, "Not available in large file mode."))
+                        RichText::new(tr(language, unavailable))
                             .size(style.metrics.body)
                             .color(current(ui.ctx()).colors.secondary_label),
                     );

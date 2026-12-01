@@ -85,7 +85,7 @@ struct RowFilterBar: View {
     }
 
     private var columns: [FilterColumn] {
-        document.table.map { FilterColumn.columns(of: $0, configuration: document.configuration) } ?? []
+        document.rowSource.map { FilterColumn.columns(of: $0, configuration: document.configuration) } ?? []
     }
 
     /// The criterion the keyboard shortcuts act on.

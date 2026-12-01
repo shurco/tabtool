@@ -1,9 +1,11 @@
 //! Keyboard shortcuts for the menu commands.
 //!
 //! Every binding uses [`egui::Modifiers::COMMAND`], which is Command on macOS
-//! and Ctrl elsewhere. Shortcuts never consume a key while a text field has
-//! keyboard focus, so typing in the grid editor, the format bar or a dialog
-//! always wins.
+//! and Ctrl elsewhere, except the find commands: they follow each platform
+//! (⌥⌘F, ⌘G, ⇧⌘G and ⌘L on macOS; Ctrl+Shift+F, F3, Shift+F3 and Ctrl+G
+//! elsewhere), so Ctrl/⌘F stays the filter. Shortcuts never consume a key
+//! while a text field has keyboard focus, so typing in the grid editor, the
+//! format bar or a dialog always wins.
 
 use egui::{Context, Key, KeyboardShortcut, ModifierNames, Modifiers};
 
@@ -11,6 +13,23 @@ use crate::menu::{MenuAction, MenuTree};
 
 /// The platform's command modifier.
 pub const COMMAND: Modifiers = Modifiers::COMMAND;
+
+const IS_MAC: bool = cfg!(target_os = "macos");
+
+/// Find…: ⌥⌘F on macOS, Ctrl+Shift+F elsewhere.
+const FIND: Modifiers = if IS_MAC {
+    COMMAND.plus(Modifiers::ALT)
+} else {
+    COMMAND.plus(Modifiers::SHIFT)
+};
+/// Find Next: ⌘G on macOS, F3 elsewhere; Find Previous adds Shift.
+const FIND_NEXT: (Key, Modifiers) = if IS_MAC {
+    (Key::G, COMMAND)
+} else {
+    (Key::F3, Modifiers::NONE)
+};
+/// Go to Row…: ⌘L on macOS, Ctrl+G elsewhere.
+const GO_TO_ROW: Key = if IS_MAC { Key::L } else { Key::G };
 
 /// One key binding.
 struct Binding {
@@ -25,8 +44,9 @@ const fn binding(action: MenuAction, key: Key, modifiers: Modifiers) -> Binding 
     }
 }
 
-/// Most specific first: Save As before Save and Redo before Undo, because
-/// `consume_shortcut` also matches extra Shift and Alt modifiers.
+/// Most specific first: Save As before Save, Redo before Undo, Find before
+/// the filter and Find Previous before Find Next, because `consume_shortcut`
+/// also matches extra Shift and Alt modifiers.
 const BINDINGS: &[Binding] = &[
     binding(MenuAction::SaveAs, Key::S, COMMAND.plus(Modifiers::SHIFT)),
     binding(MenuAction::Export, Key::E, COMMAND.plus(Modifiers::SHIFT)),
@@ -41,7 +61,15 @@ const BINDINGS: &[Binding] = &[
     binding(MenuAction::Cut, Key::X, COMMAND),
     binding(MenuAction::Copy, Key::C, COMMAND),
     binding(MenuAction::Paste, Key::V, COMMAND),
+    binding(MenuAction::Find, Key::F, FIND),
     binding(MenuAction::ToggleFilter, Key::F, COMMAND),
+    binding(
+        MenuAction::FindPrevious,
+        FIND_NEXT.0,
+        FIND_NEXT.1.plus(Modifiers::SHIFT),
+    ),
+    binding(MenuAction::FindNext, FIND_NEXT.0, FIND_NEXT.1),
+    binding(MenuAction::GoToRow, GO_TO_ROW, COMMAND),
     binding(
         MenuAction::MoveRowUp,
         Key::ArrowUp,

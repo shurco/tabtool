@@ -841,6 +841,30 @@ fn the_overflow_share_saves_a_dirty_document_before_sharing() {
 }
 
 #[test]
+fn the_overflow_find_items_open_the_find_bar() {
+    let fixture = Fixture::new();
+    let path = fixture.write("a.csv", "a,b\n1,2\n");
+    let mut app = fixture.app();
+    open_document(&mut app, &path);
+
+    for (item, field) in [
+        (OverflowItem::Find, tabtool_document::FindField::Find),
+        (OverflowItem::GoToRow, tabtool_document::FindField::Row),
+    ] {
+        app.apply_editor_response(&MobileEditorResponse {
+            toolbar: MobileToolbarResponse {
+                overflow: Some(item),
+                ..MobileToolbarResponse::default()
+            },
+            ..MobileEditorResponse::default()
+        });
+        let find = app.editor().expect("an open editor").document().find();
+        assert!(find.is_bar_visible());
+        assert_eq!(find.focus, Some(field));
+    }
+}
+
+#[test]
 fn two_quick_intents_are_both_adopted() {
     let fixture = Fixture::new();
     fixture.write(".incoming-1.csv", "one,1\n");

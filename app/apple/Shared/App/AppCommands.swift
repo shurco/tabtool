@@ -117,6 +117,22 @@ struct AppCommands: Commands {
             .disabled(!(document?.canMoveSelectedColumns(by: 1) ?? false))
         }
 
+        CommandGroup(after: .pasteboard) {
+            Divider()
+            Button("Find…") { document?.showFind() }
+                .keyboardShortcut("f", modifiers: [.command, .option])
+                .disabled(!(document?.canFind ?? false))
+            Button("Find Next") { document?.findNext() }
+                .keyboardShortcut("g", modifiers: .command)
+                .disabled(!(document?.canFind ?? false) || (document?.finder.query.isEmpty ?? true))
+            Button("Find Previous") { document?.findPrevious() }
+                .keyboardShortcut("g", modifiers: [.command, .shift])
+                .disabled(!(document?.canFind ?? false) || (document?.finder.query.isEmpty ?? true))
+            Button("Go to Row…") { document?.showGoToRow() }
+                .keyboardShortcut("l", modifiers: .command)
+                .disabled(!(document?.canFind ?? false))
+        }
+
         CommandGroup(after: .toolbar) {
             #if os(macOS)
             Toggle("Show Format Bar", isOn: $showFormatBar)

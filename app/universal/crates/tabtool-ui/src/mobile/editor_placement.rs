@@ -6,7 +6,7 @@
 //! stay inside so the caller can scroll it above the keyboard first.
 
 use egui::{Rect, pos2, vec2};
-use tabtool_document::Document;
+use tabtool_document::{Document, FindField};
 
 use super::editor_state::{MobileEditTarget, MobileEditorState};
 use crate::grid::{GridFocus, GridGeometry, GridOptions, GridState, HEADER_HEIGHT};
@@ -27,6 +27,14 @@ pub(crate) fn placement(
     options: &GridOptions,
     target: MobileEditTarget,
 ) -> Option<Placement> {
+    if let MobileEditTarget::Find(field) = target {
+        // A bar field is always in view; it opens where the bar drew it.
+        let rect = editor.find_rects[find_index(field)];
+        return rect.is_positive().then_some(Placement {
+            rect,
+            visible: rect,
+        });
+    }
     let source = document.row_source()?;
     let widths = state.ordered_widths(source);
     let geometry = GridGeometry {
@@ -68,6 +76,15 @@ pub(crate) fn placement(
             );
             Some(Placement { rect, visible })
         }
+        MobileEditTarget::Find(_) => None,
+    }
+}
+
+/// The slot of a find bar field in [`MobileEditorState::find_rects`].
+pub(crate) fn find_index(field: FindField) -> usize {
+    match field {
+        FindField::Find => 0,
+        FindField::Row => 1,
     }
 }
 
@@ -88,5 +105,6 @@ pub(crate) fn scroll_target(
             let row = state.focus.map_or(0, |focus| focus.row);
             Some(GridFocus::new(row, column))
         }
+        MobileEditTarget::Find(_) => None,
     }
 }
