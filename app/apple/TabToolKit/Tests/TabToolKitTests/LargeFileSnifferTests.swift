@@ -95,6 +95,38 @@ private func sniff(_ text: String) throws -> CSVConfiguration {
                                                        escapeCharacter: "\\"))
     }
 
+    /// `淺` (0x9C 0x5C) ends a quoted field: a byte scanner with `\\` as escape
+    /// would take 0x5C for an escape and swallow the row break.
+    /// `亅` (0x81 0x7C): a byte scanner with `|` as separator would count the
+    /// trail byte as a separator.
+    @Test(arguments: [
+        ([0x61, 0x2C, 0x22, 0x9C, 0x5C, 0x22, 0x0A, 0x62, 0x2C, 0x63, 0x0A] as [UInt8],
+         CSVConfiguration(encoding: SupportedEncodings.gbk, escapeCharacter: "\\")),
+        ([0x81, 0x7C, 0x7C, 0x78, 0x0A, 0x79, 0x7C, 0x7A, 0x0A] as [UInt8],
+         CSVConfiguration(encoding: SupportedEncodings.gbk, columnSeparator: "|"))
+    ])
+    func checkRefusesGBKWithDelimitersThatAreGBKTrailBytes(_ bytes: [UInt8],
+                                                           _ configuration: CSVConfiguration) throws {
+        let dir = TempDirectory()
+        let file = try MappedFile(url: dir.file("s.csv", bytes))
+        #expect(throws: CSVError.unsupportedLargeFileDelimiter) {
+            try LargeFileSniffer.check(file, configuration: configuration)
+        }
+    }
+
+    @Test func gbkAcceptsDelimitersOutsideTheTrailByteRange() throws {
+        for separator in [",", ";", "\t", ":"] {
+            try LargeFileSniffer.validate(CSVConfiguration(encoding: SupportedEncodings.gbk,
+                                                           columnSeparator: separator))
+        }
+        for separator in ["0", "@", "|", "~"] {
+            #expect(throws: CSVError.unsupportedLargeFileDelimiter) {
+                try LargeFileSniffer.validate(CSVConfiguration(encoding: SupportedEncodings.gbk,
+                                                               columnSeparator: separator))
+            }
+        }
+    }
+
     @Test func validateRejectsRefusedEncodings() {
         #expect(throws: CSVError.unsupportedLargeFileEncoding) {
             try LargeFileSniffer.validate(CSVConfiguration(encoding: .utf16))
