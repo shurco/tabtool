@@ -16,6 +16,7 @@ TabTool 1.0 is free on the App Store for macOS 14+ and iOS 17+. One listing (uni
 - Mac App Store: <https://apps.apple.com/app/tabtool-csv-editor/id6827919069?platform=mac>
 - App Store (iPhone and iPad): <https://apps.apple.com/app/tabtool-csv-editor/id6827919069>
 - Windows, Linux, and Android: <https://github.com/shurco/tabtool/releases> (zip for Windows 10/11, tar.gz for Linux with glibc 2.35+, signed APK for Android 8.0+, each with `SHA256SUMS`)
+- macOS outside the App Store: <https://github.com/shurco/tabtool/releases> (`tabtool-<version>-macos.dmg`, Developer ID signed and notarized, same sandbox as the App Store build, no auto-update), or Homebrew: `brew install --cask shurco/tap/tabtool`
 
 If TabTool saves you time, a rating on the App Store helps other people find it:
 <https://apps.apple.com/app/id6827919069?action=write-review>. It takes a minute,
@@ -25,7 +26,7 @@ and it is the signal the store uses to show the app to more people.
 
 | Platform | Requirement | Where to get it |
 | --- | --- | --- |
-| macOS | macOS 14 or later | Mac App Store |
+| macOS | macOS 14 or later | Mac App Store, or [GitHub Releases](https://github.com/shurco/tabtool/releases/latest) (notarized DMG) |
 | iOS and iPadOS | iOS 17 or later | App Store |
 | Windows | Windows 10 or 11, x64 or ARM64 | [GitHub Releases](https://github.com/shurco/tabtool/releases/latest) (unsigned zip) |
 | Linux | glibc 2.35 or later, x86_64 or aarch64, X11 or Wayland (runs through XWayland when available) | [GitHub Releases](https://github.com/shurco/tabtool/releases/latest) (tar.gz) |
@@ -171,12 +172,14 @@ From the repository root:
 ./scripts/app build macos
 ./scripts/app archive macos
 ./scripts/app build macos --bump-version --upload
+./scripts/app dmg
+./scripts/app release
 ./scripts/app build ios --bump-version --upload
 ./scripts/app run ios
 ./scripts/app build ios
 ```
 
-`run macos` builds and opens the app. `build macos` and `archive macos` build without signing (`CODE_SIGNING_ALLOWED=NO`); the archive is an unsigned verification build, not an upload-ready App Store archive. `build macos --upload` and `build ios --upload` instead sign a Release archive (automatic signing; `APPLE_TEAM_ID=...` is read from the gitignored `.env` in the repo root or the environment; needs a signed-in Xcode account) and exports it with `destination=upload` straight to App Store Connect. `run ios` boots the first available iPhone simulator, installs, and opens the app; `build ios` builds for the iOS Simulator. The script calls `xcodegen generate` itself.
+`run macos` builds and opens the app. `build macos` and `archive macos` build without signing (`CODE_SIGNING_ALLOWED=NO`); the archive is an unsigned verification build, not an upload-ready App Store archive. `build macos --upload` and `build ios --upload` instead sign a Release archive (automatic signing; `APPLE_TEAM_ID=...` is read from the gitignored `.env` in the repo root or the environment; needs a signed-in Xcode account) and exports it with `destination=upload` straight to App Store Connect. `dmg` exports the same signed archive with Developer ID, packs it with an Applications link into `app/apple/build/tabtool-<version>-macos.dmg`, signs, notarizes, and staples the DMG; it also needs a Developer ID Application certificate and `APPLE_NOTARY_PROFILE` (a `xcrun notarytool store-credentials` profile name) in `.env` or the environment. `run ios` boots the first available iPhone simulator, installs, and opens the app; `build ios` builds for the iOS Simulator. The script calls `xcodegen generate` itself. `release` runs `dmg`, waits for the tag's `release.yml` run, adds the DMG to that GitHub Release and its `SHA256SUMS`, and pushes the Homebrew cask to `shurco/homebrew-tap` (see [docs/release.md](docs/release.md#macos-dmg)).
 
 Without the script:
 
