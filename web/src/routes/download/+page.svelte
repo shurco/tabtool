@@ -11,7 +11,7 @@
 
 	const title = 'Download TabTool — free CSV editor for Mac, iOS, Windows, Linux, Android';
 	const description =
-		'TabTool 1.0 is free on the App Store for macOS 14+ and iOS 17+, and on GitHub Releases for Windows, Linux, and Android. Download it, or build it from source.';
+		'TabTool 1.0 is free on the App Store for macOS 14+ and iOS 17+, as a notarized DMG and a Homebrew cask for macOS, and on GitHub Releases for Windows, Linux, and Android. Download it, or build it from source.';
 
 	// File names follow .github/workflows/release.yml; see docs/release.md.
 	const releaseBuilds: {
@@ -78,7 +78,7 @@
 			index="DL"
 			kicker="Availability"
 			title="Get TabTool 1.0 for your platform."
-			lede="Mac, iPhone, and iPad install from the App Store with one free download. Windows, Linux, and Android builds are on GitHub Releases. The source on GitHub builds every one of them."
+			lede="Mac, iPhone, and iPad install from the App Store with one free download. The Mac app is also a notarized DMG on GitHub Releases and a Homebrew cask. Windows, Linux, and Android builds are on GitHub Releases. The source on GitHub builds every one of them."
 		/>
 	</div>
 </section>
@@ -98,6 +98,22 @@
 					The release build is 2.7 MB, written in pure Swift.
 				</p>
 				<StoreBadges platforms={['mac']} placement="download" />
+				<p class="card__files mono">
+					Outside the App Store · version {site.releaseVersion} · notarized DMG
+				</p>
+				<div class="card__buttons">
+					<a
+						class="btn btn--primary"
+						href={releaseFile('macos.dmg')}
+						rel="noopener"
+						onclick={() => trackDownloadClick('mac', 'download')}
+					>
+						Download DMG
+					</a>
+				</div>
+				<p class="card__brew">
+					Homebrew: <code class="mono">brew install --cask shurco/tap/tabtool</code>
+				</p>
 			</article>
 
 			<article class="card" id="ios">
@@ -270,6 +286,10 @@
 		flex-wrap: wrap;
 		gap: 10px;
 		margin-top: auto;
+	}
+
+	.card__brew code {
+		overflow-wrap: anywhere;
 	}
 
 	.shots {

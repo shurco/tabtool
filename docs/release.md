@@ -2,7 +2,8 @@
 
 `.github/workflows/release.yml` builds the Windows, Linux and Android apps from
 `app/universal`. The Apple apps are not part of it; they ship through Xcode
-(see [building.md](building.md)).
+(see [building.md](building.md)). The macOS DMG for the same Release is built
+and attached from the maintainer's Mac (see [macOS DMG](#macos-dmg)).
 
 ## Version
 
@@ -43,6 +44,43 @@ Release files:
 | `tabtool-<version>-android.apk` | signed release APK (arm64-v8a, x86_64) |
 | `tabtool-<version>-android.aab` | signed bundle for Google Play |
 | `SHA256SUMS` | SHA-256 of every file above |
+
+## macOS DMG
+
+The Mac app outside the App Store is a Developer ID signed, notarized DMG. CI
+does not build it: the project needs Xcode 27 and the Developer ID certificate
+lives in the maintainer's keychain. Release steps:
+
+```sh
+xcrun notarytool store-credentials tabtool   # once; Apple ID, team, app-specific password
+git tag v1.0.1 && git push origin v1.0.1
+APPLE_NOTARY_PROFILE=tabtool ./scripts/app release
+```
+
+`release` builds the DMG while the tag run works, waits for that run with
+`gh run watch`, uploads the DMG to the Release with `--clobber`, rewrites the
+DMG line of `SHA256SUMS`, and pushes the regenerated cask to a fresh clone of
+`shurco/homebrew-tap`. It is safe to run again: the DMG, its checksum line,
+and the cask are replaced, and an unchanged cask is not committed. It needs
+`gh` signed in with push access to both repositories. `./scripts/app dmg`
+only builds the DMG.
+
+`APPLE_TEAM_ID` and `APPLE_NOTARY_PROFILE` can also live in the gitignored
+`.env`. The script archives with automatic signing, exports with
+`method=developer-id`, puts `TabTool.app` and an `Applications` link into the
+DMG, signs the DMG with the same Developer ID identity, notarizes it with
+`notarytool --wait`, staples the ticket, and checks it with `spctl`. The DMG
+name uses `macos.name` from `app/version.json`; keep it equal to
+`universal.name` so the file matches the Release; `release` refuses to run when they differ. The app keeps the App Store
+sandbox entitlements and has no updater.
+
+`scripts/brew-cask` writes `Casks/tabtool.rb` into the
+[shurco/homebrew-tap](https://github.com/shurco/homebrew-tap) checkout given as
+its argument: the version from `macos.name`, the SHA-256 of the local DMG, and
+a URL to the Release asset. It refuses a DMG without a stapled notarization
+ticket. `release` calls it after the upload, so the cask never points at a missing
+file. Users install with `brew install --cask shurco/tap/tabtool`; the cask
+conflicts with an App Store copy already in `/Applications`.
 
 ## Manual build
 
