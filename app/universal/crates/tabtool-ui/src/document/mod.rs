@@ -135,7 +135,7 @@ impl DocumentUiState {
 }
 
 /// An app-level action the chrome asks its window to run.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub enum DocumentAction {
     /// Open the export panel.
     Export,
@@ -143,6 +143,8 @@ pub enum DocumentAction {
     ShowFormatBar,
     /// A large-file control routed to the document.
     Large(LargeUiAction),
+    /// Open a cell's web link in the platform browser.
+    OpenLink(String),
 }
 
 /// The controls that change a large document.
@@ -242,6 +244,10 @@ impl DocumentView<'_> {
             .inner;
         for action in grid_actions {
             if paste_attempted && matches!(action, GridAction::Paste) {
+                continue;
+            }
+            if let GridAction::OpenLink { url } = action {
+                actions.push(DocumentAction::OpenLink(url));
                 continue;
             }
             self.run_grid_action(action, &ctx, paste_attempted);

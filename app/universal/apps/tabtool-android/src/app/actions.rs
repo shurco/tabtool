@@ -149,6 +149,9 @@ impl AndroidApp {
         if response.show_format_bar {
             self.open_sheet(SheetKind::Format);
         }
+        if let Some(url) = &response.open_link {
+            self.host.open_url(url);
+        }
     }
 
     /// Applies a library response without drawing it.

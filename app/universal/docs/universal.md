@@ -700,6 +700,15 @@ Apple app remains the visual source of truth; the reference screenshots are
   filtered rows cannot be inserted or moved, and large mode disables
   structural edits, sorting, filters, Export, decimal-mark changes and Select
   All.
+- A cell whose whole trimmed text is one `http://` or `https://` address with
+  a host (`tabtool_core::cell_link`, the port of the Apple `CellLink`) is drawn
+  in the accent color, except in a selected row or column. Command-click
+  (Ctrl-click on Windows and Linux) or Open Link at the top of the cell menu
+  returns `GridAction::OpenLink`; the desktop window opens it through
+  `OpenUrl`, and the touch editor reports it in
+  `MobileEditorResponse::open_link` for the Android host (long press, then
+  Open Link). Command-click on a link does not change the selection; a plain
+  click and editing work as on any other cell.
 - The toolbar, format bar, filter bar, status line, needs-attention banner,
   save error, format alert, reparse confirmation and read-error overlay are
   the ports of the Apple chrome. Toolbar and format-bar strings come from the

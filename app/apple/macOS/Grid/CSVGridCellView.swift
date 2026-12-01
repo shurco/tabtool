@@ -13,6 +13,21 @@ final class CSVGridCellView: NSTableCellView {
         }
     }
 
+    /// Whether the cell holds a web link; it is drawn in the link color.
+    var isLink = false {
+        didSet { updateTextColor() }
+    }
+
+    override var backgroundStyle: NSView.BackgroundStyle {
+        didSet { updateTextColor() }
+    }
+
+    /// A selected row draws its own text color; the link color would vanish
+    /// on the accent background.
+    private func updateTextColor() {
+        textField?.textColor = isLink && backgroundStyle != .emphasized ? .linkColor : .controlTextColor
+    }
+
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
         let textField = CSVGridTextField()
