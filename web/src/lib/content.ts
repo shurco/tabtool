@@ -38,7 +38,7 @@ export const features: Feature[] = [
 	{
 		index: '04',
 		title: 'Large files are a mode, not a warning',
-		body: 'Files at or above your threshold are memory-mapped and indexed in the background. Browsing and cell edits stay on; structural edits and export switch off. Saves stream with progress and a cancel button.',
+		body: 'Files at or above your threshold are memory-mapped and indexed in the background. Browsing, find, go to row, filters, and cell edits stay on; structural edits and export switch off. Saves stream with progress and a cancel button.',
 		tags: ['Memory-mapped', 'Streamed save', '2.7 s index']
 	},
 	{
@@ -179,7 +179,7 @@ export const faqs = [
 	},
 	{
 		q: 'Is the iOS app a companion or a full editor?',
-		a: 'It is a full editor for cells, rows, columns, sorting, filtering, and format changes. Large-file mode on iOS is limited to browsing and cell edits, like the Mac.'
+		a: 'It is a full editor for cells, rows, columns, sorting, filtering, and format changes. Large-file mode on iOS is limited to browsing, find, go to row, filters, and cell edits, like the Mac.'
 	},
 	{
 		q: 'How do I contribute?',

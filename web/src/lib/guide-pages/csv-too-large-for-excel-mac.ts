@@ -78,7 +78,7 @@ duckdb -c "COPY (SELECT * FROM 'big.csv' WHERE country = 'Germany') TO 'germany.
 		{
 			name: 'TabTool',
 			summary:
-				'A free, MIT-licensed CSV editor. In large file mode it memory-maps the file and builds a row index in the background, so rows appear at once and you can scroll, jump, and edit cells with undo.',
+				'A free, MIT-licensed CSV editor. In large file mode it memory-maps the file and builds a row index in the background, so rows appear at once and you can scroll, jump to a row, find text, filter rows, and edit cells with undo.',
 			good: 'Opens the whole file and edits it in place. Save streams the file and rewrites only the edited rows. Nothing is autosaved.',
 			cost: 'Large file mode has no structural commands, sorting, export, Duplicate, or decimal mark. Saving needs free disk space of about twice the file size.',
 			link: { label: 'TabTool large files', url: 'https://github.com/shurco/tabtool#large-files' }
