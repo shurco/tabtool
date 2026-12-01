@@ -67,6 +67,9 @@ struct CSVGrid: NSViewRepresentable {
             isEditable: isEditable,
             allowsStructuralEdits: allowsStructuralEdits
         )
+        if let request = document.revealRequest {
+            context.coordinator.reveal(request)
+        }
         if scrollView.rulersVisible != showsRowNumbers {
             scrollView.rulersVisible = showsRowNumbers
         }

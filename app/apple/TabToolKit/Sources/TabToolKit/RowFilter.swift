@@ -15,10 +15,24 @@ public struct RowFilter: Equatable, Sendable {
     /// invalid regex, or has an empty value while its operator needs one.
     /// Numeric comparisons use `decimalMark`, like sorting does.
     public func matchingRows(in source: some RowSource, decimalMark: String = ".") -> [Int] {
+        matchingRows(in: source, decimalMark: decimalMark, shouldStop: { _ in false }) ?? []
+    }
+
+    /// The rows `matchingRows` returns, or `nil` when `shouldStop` asks to
+    /// stop. The rows are read in chunks on every core; `shouldStop` runs on
+    /// the calling thread with the number of rows scanned so far, before each
+    /// wave of chunks and once at the end, so a long scan can report progress
+    /// and be cancelled.
+    public func matchingRows(in source: some RowSource, decimalMark: String = ".",
+                             shouldStop: (Int) -> Bool) -> [Int]? {
         let matchers = activeMatchers(in: source, decimalMark: decimalMark)
-        return (0..<source.rowCount).filter { row in
-            matchers.allSatisfy { $0.matches(source.cell(row: row, column: $0.column)) }
+        let chunks = ParallelScan.run(count: source.rowCount, shouldStop: shouldStop) { range in
+            let rows = Array(range)
+            return zip(rows, source.cells(ofRows: rows)).compactMap { row, cells in
+                matchers.allSatisfy { $0.column < cells.count && $0.matches(cells[$0.column]) } ? row : nil
+            }
         }
+        return chunks?.flatMap { $0 }
     }
 
     /// Whether at least one criterion would narrow the rows of `source`; an
@@ -55,8 +69,12 @@ private enum CellMatcher {
         switch criterion.op {
         case .isEmpty: return { isBlank($0) }
         case .isNotEmpty: return { !isBlank($0) }
-        case .contains: return { $0.range(of: value, options: .caseInsensitive) != nil }
-        case .notContains: return { $0.range(of: value, options: .caseInsensitive) == nil }
+        case .contains:
+            let needle = CaseInsensitiveNeedle(value)
+            return { needle.isFound(in: $0) }
+        case .notContains:
+            let needle = CaseInsensitiveNeedle(value)
+            return { !needle.isFound(in: $0) }
         case .beginsWith:
             return { $0.range(of: value, options: [.caseInsensitive, .anchored]) != nil }
         case .endsWith:

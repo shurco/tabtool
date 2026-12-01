@@ -85,7 +85,7 @@ struct GridToolbar: View {
                 button
             }
         }
-        .help(document.isLargeMode ? Text("Not available in large file mode.") : Text(title))
+        .help(Text(title))
         .accessibilityLabel(title)
         .accessibilityIdentifier("filter-toggle")
         .disabled(!document.canFilter)

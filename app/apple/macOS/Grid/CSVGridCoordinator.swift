@@ -18,6 +18,8 @@ final class CSVGridCoordinator: NSObject, NSTableViewDataSource, NSTableViewDele
                                 NSTextFieldDelegate, DocumentEditingSession {
     let document: CSVDocument
     private(set) weak var tableView: CSVTableView?
+    /// The last reveal request scrolled to.
+    private var revealedID: Int?
     private(set) var presenter: GridPresenter
     /// Whether cells can be edited.
     private(set) var isEditable = false
@@ -174,6 +176,16 @@ final class CSVGridCoordinator: NSObject, NSTableViewDataSource, NSTableViewDele
     /// visible cell views without a reload, which preserves the field editor.
     /// A model column move changes `columnIDs`, so the rebuild also realigns
     /// the view-index identifiers before another user drag.
+    /// Scrolls the cell find or Go to Row asked for into view, once per request.
+    func reveal(_ request: RevealRequest) {
+        guard request.id != revealedID, let tableView,
+              let row = presenter.displayRow(forModelRow: request.position.row) else { return }
+        revealedID = request.id
+        tableView.scrollRowToVisible(row)
+        let column = tableView.column(withIdentifier: columnIdentifier(at: request.position.column))
+        if column >= 0 { tableView.scrollColumnToVisible(column) }
+    }
+
     func update(presenter: GridPresenter, isEditable: Bool, allowsStructuralEdits: Bool? = nil) {
         guard let tableView else { return }
         self.presenter = presenter

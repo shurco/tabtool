@@ -238,3 +238,55 @@ private func textSource(_ text: String, _ dir: TempDirectory,
         #expect(source.cell(row: 0, column: 0) == "a")
     }
 }
+
+@Suite struct LargeCSVSourceFilterTests {
+    private func containsFilter(_ source: LargeCSVSource, column: Int, _ value: String) -> RowFilter {
+        RowFilter(criteria: [FilterCriterion(columnID: source.columnIDs[column], op: .contains, value: value)])
+    }
+
+    @Test func filterMatchesRowsAcrossBlocks() throws {
+        let dir = TempDirectory()
+        let text = (0..<10_000).map { "r\($0),\($0 % 1_000 == 7 ? "hit" : "miss")" }.joined(separator: "\n")
+        let source = try textSource(text, dir)
+        let rows = containsFilter(source, column: 1, "HIT").matchingRows(in: source)
+        #expect(rows == (0..<10).map { $0 * 1_000 + 7 })
+    }
+
+    @Test func filterSeesOverlayEdits() throws {
+        let dir = TempDirectory()
+        let source = try textSource("a,x\nb,y\nc,x\n", dir)
+        try source.setCell("y", row: 0, column: 1)
+        try source.setCell("found", row: 2, column: 0)
+        #expect(containsFilter(source, column: 1, "x").matchingRows(in: source) == [2])
+        #expect(containsFilter(source, column: 0, "found").matchingRows(in: source) == [2])
+    }
+
+    @Test func filterStopsWhenAsked() throws {
+        let dir = TempDirectory()
+        let total = ParallelScan.chunkRows * ProcessInfo.processInfo.activeProcessorCount + 10
+        let text = (0..<total).map { "r\($0)" }.joined(separator: "\n")
+        let source = try textSource(text, dir)
+        let filter = containsFilter(source, column: 0, "r")
+        var reports: [Int] = []
+        let stopped = filter.matchingRows(in: source, decimalMark: ".") { scanned in
+            reports.append(scanned)
+            return scanned > 0
+        }
+        #expect(stopped == nil)
+        #expect(reports == [0, total - 10])
+
+        var finalReport = 0
+        let all = filter.matchingRows(in: source, decimalMark: ".") { finalReport = $0; return false }
+        #expect(all == Array(0..<total))
+        #expect(finalReport == total)
+    }
+
+    @Test func blockReadsMatchCellReads() throws {
+        let dir = TempDirectory()
+        let source = try textSource("a,b,c\nd\n\"e\nf\",g\n", dir)
+        try source.setCell("X", row: 1, column: 2)
+        let rows = [2, 0, 1, 9]
+        let expected = rows.map { row in (0..<3).map { source.cell(row: row, column: $0) } }
+        #expect(source.cells(ofRows: rows) == expected)
+    }
+}

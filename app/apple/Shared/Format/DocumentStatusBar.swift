@@ -10,6 +10,8 @@ struct DocumentStatusBar: View {
     let configuration: CSVConfiguration
     /// The number of rows a row filter lets through, or `nil` without one.
     var visibleRowCount: Int?
+    /// The share of rows a running large-file filter has scanned.
+    var filterProgress: Double?
     var status = LargeStatus.none
     var onCancelSave: () -> Void = {}
     /// Opens the format controls; `nil` keeps the line read-only.
@@ -65,7 +67,7 @@ struct DocumentStatusBar: View {
         case .saving(let fraction):
             return LargeStatusText.saving(fraction: fraction)
         case .none, .ready, .stale:
-            break
+            if let filterProgress { return LargeStatusText.filtering(fraction: filterProgress) }
         }
         let rows = table.rowCount
         let columns = table.columnCount
