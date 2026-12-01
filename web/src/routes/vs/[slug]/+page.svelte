@@ -229,7 +229,7 @@
 	}
 
 	.h3 {
-		font-family: var(--serif);
+		font-weight: 600;
 		font-size: clamp(1.7rem, 3vw, 2.2rem);
 		line-height: 1.1;
 	}
@@ -260,7 +260,7 @@
 	.verdict__text {
 		margin-top: 14px;
 		max-width: 48ch;
-		font-family: var(--serif);
+		font-weight: 500;
 		font-size: clamp(1.5rem, 2.7vw, 2.05rem);
 		line-height: 1.3;
 		letter-spacing: -0.01em;

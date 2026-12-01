@@ -109,7 +109,7 @@
 	}
 
 	.vs-card__name {
-		font-family: var(--serif);
+		font-weight: 600;
 		font-size: clamp(1.7rem, 2.8vw, 2.3rem);
 		line-height: 1.05;
 		letter-spacing: -0.015em;
