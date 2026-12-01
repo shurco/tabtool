@@ -252,6 +252,7 @@ Pure Swift 6, macOS 14+, no AppKit/SwiftUI, no dependencies.
 - `CSVReorder` — index permutations: `shifted(count:moving:by:)` for one-step moves and the permutation check behind `CSVTable.reorderRows/reorderColumns`.
 - `CSVCellOrder` / `CSVSortDirection` — sort keys (number, text, empty) and `CSVTable.rowOrder(sortedByColumn:direction:decimalMark:)`; stable, empties last.
 - `CSVNumber` — numeric classification by decimal mark; shared by the parser, heuristic, alignment, and copying.
+- `CellLink` — the `http`/`https` URL a cell holds when the whole trimmed cell is one address with a host; `GridPresenter.link(row:column:)` uses it for the link color and Open Link on both grids. It reads one cell, so large file mode needs no extra work. The Rust port has the same rule in `tabtool_core::cell_link`.
 - `CSVError` — typed errors.
 - `SupportedEncodings` — the list of 18 encodings and stable identifiers for the UI.
 - `CSVClipboardParser` — TSV parsing for paste (no quotes, with CRLF/CR/LF, empty rows).

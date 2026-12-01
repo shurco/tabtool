@@ -80,8 +80,10 @@ extension GridController {
         KeyWindow.present(alert)
     }
 
-    func cellMenu() -> UIMenu {
-        UIMenu(children: [
+    /// The menu for a long press on a cell. A `link` in the pressed cell adds
+    /// Open Link in its own section at the top.
+    func cellMenu(link: URL? = nil) -> UIMenu {
+        var items: [UIMenuElement] = [
             action("Add Row Above", enabled: allowsStructuralEdits && document?.canInsertRows == true) { $0.addRowAbove() },
             action("Add Row Below", enabled: allowsStructuralEdits && document?.canInsertRows == true) { $0.addRowBelow() },
             action("Add Column Left", enabled: allowsStructuralEdits) { $0.addColumnLeft() },
@@ -90,7 +92,13 @@ extension GridController {
             action("Copy", enabled: hasCopyableSelection) { $0.copySelection() },
             action("Paste", enabled: allowsStructuralEdits && UIPasteboard.general.hasStrings) { $0.paste() },
             action("Select All", enabled: (presenter?.numberOfRows ?? 0) > 0) { $0.selectAll() }
-        ])
+        ]
+        if let link {
+            items.insert(UIMenu(options: .displayInline, children: [
+                action("Open Link", enabled: true) { _ in UIApplication.shared.open(link) }
+            ]), at: 0)
+        }
+        return UIMenu(children: items)
     }
 
     func headerMenu() -> UIMenu {

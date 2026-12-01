@@ -745,6 +745,21 @@ fn a_missing_restored_document_returns_to_the_library_with_a_notice() {
 // -- Sheets, share and export -------------------------------------------------
 
 #[test]
+fn an_editor_link_opens_through_the_host() {
+    let fixture = Fixture::new();
+    let path = fixture.write("a.csv", "a,b\n1,2\n");
+    let mut app = fixture.app();
+    open_document(&mut app, &path);
+
+    app.apply_editor_response(&MobileEditorResponse {
+        open_link: Some("https://example.com".to_owned()),
+        ..MobileEditorResponse::default()
+    });
+
+    assert_eq!(*fixture.fake.urls.borrow(), ["https://example.com"]);
+}
+
+#[test]
 fn the_editor_toolbar_opens_the_filter_and_export_sheets() {
     let fixture = Fixture::new();
     let path = fixture.write("a.csv", "a,b\n1,2\n");
