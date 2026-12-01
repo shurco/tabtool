@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 
 use egui::Context;
 use tabtool_core::SortDirection;
-use tabtool_document::GridSelection;
+use tabtool_document::{FindField, GridSelection};
 
 use crate::documents::{CloseChoice, WindowRequest, WindowState};
 use crate::files::RevertOutcome;
@@ -135,6 +135,10 @@ impl WindowState {
             MenuAction::MoveColumnLeft => self.document.move_selected_columns(-1),
             MenuAction::MoveColumnRight => self.document.move_selected_columns(1),
             MenuAction::ToggleFilter => self.document.toggle_filter_bar(),
+            MenuAction::Find => self.document.show_find(FindField::Find),
+            MenuAction::GoToRow => self.document.show_find(FindField::Row),
+            MenuAction::FindNext => self.document.find_next(),
+            MenuAction::FindPrevious => self.document.find_previous(),
             _ => {}
         }
     }

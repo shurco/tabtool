@@ -2,6 +2,7 @@
 
 mod action_bar;
 mod editor;
+mod find;
 mod fold;
 mod library;
 mod metrics;

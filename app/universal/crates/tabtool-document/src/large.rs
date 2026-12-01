@@ -8,8 +8,11 @@
 //! as its unsaved state.
 //!
 //! Structural commands stay inert because the crate-private
-//! [`Document::can_edit_content`] requires an in-memory table. Filtering is
-//! unavailable in large mode, matching the Swift document.
+//! [`Document::can_edit_content`] requires an in-memory table. Filtering works
+//! once the index is complete: the scan runs on a worker thread and reads the
+//! overlay, so unsaved edits match by their edited text. Opening, reloading or
+//! reopening cancels a running scan; an applied filter re-runs when the new
+//! index is ready.
 
 use std::path::Path;
 use std::sync::Arc;
@@ -186,6 +189,8 @@ impl Document {
         overlay: CellOverlay,
         column_ids: Vec<ColumnId>,
     ) {
+        self.row_filter.cancel_job();
+        self.find.cancel_job();
         let indexer = Arc::new(LargeFileIndexer::new(
             Arc::clone(&file),
             configuration.clone(),
@@ -363,6 +368,7 @@ mod tests {
             LargeStatus::Indexing(fraction) if fraction > 0.0 && fraction < 1.0
         ));
         assert!(!document.can_edit_cells());
+        assert!(!document.can_filter());
 
         assert_eq!(
             document.set_large_cell("X", 0, 0),
@@ -374,6 +380,37 @@ mod tests {
         );
         assert!(!document.can_undo());
         assert!(source.overlay.is_empty());
+    }
+
+    #[test]
+    fn go_to_row_reaches_indexed_rows_and_reports_the_rest_while_indexing() {
+        let (_directory, mut document) = partially_indexed_document(20_000);
+        let rows = document.row_source().expect("source").row_count();
+        assert!(document.can_find());
+
+        document.go_to_row(&rows.to_string());
+        assert_eq!(
+            document
+                .selection()
+                .rows
+                .iter()
+                .copied()
+                .collect::<Vec<_>>(),
+            [rows - 1]
+        );
+        assert_eq!(document.find().status(), None);
+
+        document.go_to_row(&(rows + 1).to_string());
+        assert_eq!(
+            document.find().status(),
+            Some(crate::FindStatus::RowNotIndexed(rows + 1))
+        );
+
+        document.go_to_row("0");
+        assert_eq!(
+            document.find().status(),
+            Some(crate::FindStatus::RowOutOfRange(rows))
+        );
     }
 
     #[test]

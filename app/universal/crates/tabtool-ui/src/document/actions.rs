@@ -5,9 +5,10 @@ mod format;
 use std::time::{Duration, Instant};
 
 use egui::Context;
-use tabtool_document::{Document, DocumentPhase, LargeStatus};
+use tabtool_document::{Document, DocumentPhase, FindStatus, LargeStatus};
 
 use crate::filter::FilterAction;
+use crate::find::FindAction;
 use crate::grid::{ActionOutcome, GridAction};
 
 use super::DocumentView;
@@ -86,6 +87,13 @@ pub(crate) fn poll_large_state(
     }
     if let Some(interval) = repaint_interval(document.is_large_mode(), document.large_status()) {
         ctx.request_repaint_after(interval);
+    }
+    // A filter scan or a find lands through the poll above, so keep frames
+    // coming.
+    if document.filter_progress().is_some()
+        || matches!(document.find().status(), Some(FindStatus::Searching(_)))
+    {
+        ctx.request_repaint_after(Duration::from_millis(100));
     }
 }
 
@@ -166,6 +174,14 @@ impl DocumentView<'_> {
             // the grid paints or the end-of-frame sync writes them back.
             super::dispatch::sync_selection_to_grid(self.document, self.state);
         }
+    }
+
+    pub(super) fn apply_find_action(&mut self, action: FindAction) {
+        // A match selects another row; keep the typed text first.
+        if action != FindAction::Close {
+            self.commit_active_editor();
+        }
+        action.apply(self.document);
     }
 
     /// Writes an open cell editor before a filter or chrome action changes the

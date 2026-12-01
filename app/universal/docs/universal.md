@@ -471,7 +471,54 @@ The `RowFilterModel` mirrors the Swift filter state machine:
   the visible rows with their edits, or the whole table without a filter. The
   export writer and its format options are Plan 4 desktop work and Plan 5
   Android work.
-- A large document cannot filter and cannot show the filter bar.
+- A large document can filter once its index is complete and while it is not
+  stale or saving. The scan runs on a worker thread (`tabtool-filter`); the
+  status line shows "Filtering… N%", the previous result stays until the scan
+  lands through `poll_large_indexing`, and Clear, a new Apply, a reload or a
+  save cancels it. Unsaved overlay edits match by their new text. The filter
+  runs again when indexing completes and after the Header toggle. A save
+  stops a running scan and runs that filter again once the saved file (or the
+  restored original) is back.
+- Scans read rows in chunks of 16,384 on every core
+  (`std::thread::available_parallelism`), a wave of chunks at a time;
+  `matching_rows_until` asks its stop callback before every wave and once at
+  the end. `RowSource::cells_of_rows` reads a chunk at once: the large source
+  decodes each 64-row block once straight from the mapping, without touching
+  the grid's block cache, and lays the overlay edits over it. Contains and
+  Not contains compare folded text; an ASCII query is matched on the bytes
+  with ASCII case folding and allocates nothing.
+
+### Find and Go to Row
+
+- `CellFinder::find` (core) walks the displayed rows (the filter's visible
+  rows, or all rows) in reading order, left to right and top to bottom, or the
+  reverse for Find Previous. It starts right after a cell and wraps once, so
+  the start cell is checked last; a start row the filter hides starts at the
+  next shown row in the search direction. Matching is the filter's Contains.
+  It runs on the same parallel chunk scan and stops early on a match.
+- The document's `FindModel` holds the query, the bar visibility, the field
+  to focus, the Row text, the last match, the status and a numbered reveal
+  request the grid scrolls to once. It is view state: no undo entry and no
+  revision bump. Find works whenever the document has rows, including a large
+  file that is still indexing (the rows indexed so far) or a stale one.
+- Find Next and Previous start after the last match while the selection is
+  exactly its row, else at the edge of the first selected row, else at the top
+  (or the bottom). A match becomes the single selected row. An in-memory table
+  is searched on the spot; a large file on a `tabtool-find` worker that shows
+  "Searching… N%" and lands through `poll_large_indexing`. A new find, a query
+  change, closing the bar, a reload or a save cancels it.
+- Go to Row takes the number shown in the row-number column (1-based). While
+  a large file is indexing, a row past the indexed ones reports "Row N is not
+  indexed yet."; any other number outside the rows reports "Enter a row from 1
+  to N."; a row the filter hides reports "Row N is hidden by the filter.".
+  Text that is not a whole number does nothing.
+- Desktop: Edit > Find…, Find Next, Find Previous and Go to Row… (⌥⌘F, ⌘G, ⇧⌘G
+  and ⌘L on macOS; Ctrl+Shift+F, F3, Shift+F3 and Ctrl+G elsewhere; Ctrl/⌘F
+  stays the filter). The find bar sits under the filter bar: Return finds the
+  next match, Shift+Return the previous one, Return in the Row field goes, and
+  Escape or Done closes the bar. Android: Find… and Go to Row… in the editor's
+  overflow menu open a two-line bar whose fields use the native text editor;
+  committing the search field finds the next match.
 
 ### Saves
 
@@ -664,7 +711,7 @@ Apple app remains the visual source of truth; the reference screenshots are
   paths are plain functions, and the Android bridge services are inherent
   `AndroidPlatform` methods.
 - `tabtool-ui` contains the design tokens, widgets, virtualized grid, document
-  chrome, filter bar, Settings form, About content and export panel. It has no
+  chrome, filter and find bars, Settings form, About content and export panel. It has no
   platform services and no `unsafe`.
 - `tabtool-desktop` owns the eframe application, one deferred viewport per
   document, menu dispatch, shortcuts, file workflows, autosave and the
@@ -698,8 +745,8 @@ Apple app remains the visual source of truth; the reference screenshots are
 - The context menus disable unavailable commands instead of hiding them.
   Structural commands, sorting and filtering obey the document capabilities:
   filtered rows cannot be inserted or moved, and large mode disables
-  structural edits, sorting, filters, Export, decimal-mark changes and Select
-  All.
+  structural edits, sorting, Export, decimal-mark changes and Select All
+  (filters wait for the index).
 - The toolbar, format bar, filter bar, status line, needs-attention banner,
   save error, format alert, reparse confirmation and read-error overlay are
   the ports of the Apple chrome. Toolbar and format-bar strings come from the
@@ -799,6 +846,8 @@ It prints a Markdown table with the same metrics as the Swift benchmark:
 | Jump to a random row (1000 reads) | p50 and p99 latency |
 | Scroll 100k rows x 8 cells | elapsed time and block-cache hit rate |
 | Footprint after 10k random reads | process memory after the sampled reads |
+| Filter all rows (contains, 1 column) | parallel filter scan time and match count |
+| Find with no match (all cells) | parallel find over every cell, wrapping once |
 | Save, 0 edits / Save, 1 edit / Save, 1000 edits | stream time, peak footprint, verification result |
 
 Each save is verified by reopening the output: no edits must be byte-identical,
@@ -816,6 +865,9 @@ the page cache) reported: open to first 64 rows 45 ms, open to full index 1.97 s
 179 ms at 99.8% cache hits, and saves of 3.8 s / 4.8 s / 6.2 s with peak
 footprints of 46 / 46 / 36 MiB. The timing and throughput numbers are the
 target for the Rust port on the same hardware; the memory numbers are not.
+On a 1 GiB file (13.6 M rows) the Swift port filtered in 3.4 s (23.5 s before
+the parallel scan) and found nothing in 2.2 s; the Rust run on an Apple M4 Pro
+filters in 1.65 s and finds nothing in 1.59 s.
 The 1 GiB run is the local acceptance because it finishes in seconds and needs
 only 3 GiB free.
 

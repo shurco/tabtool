@@ -82,6 +82,10 @@ fn menu_groups_and_item_order_match_the_apple_commands() {
             MenuAction::Paste,
             MenuAction::DeleteSelection,
             MenuAction::SelectAll,
+            MenuAction::Find,
+            MenuAction::FindNext,
+            MenuAction::FindPrevious,
+            MenuAction::GoToRow,
         ]
     );
     assert_eq!(
@@ -138,6 +142,71 @@ fn item_labels_are_the_apple_commands() {
         "Show Format Bar"
     );
     assert_eq!(entry(&tree, MenuAction::License).label, "MIT License");
+    assert_eq!(entry(&tree, MenuAction::Find).label, "Find…");
+    assert_eq!(entry(&tree, MenuAction::FindNext).label, "Find Next");
+    assert_eq!(
+        entry(&tree, MenuAction::FindPrevious).label,
+        "Find Previous"
+    );
+    assert_eq!(entry(&tree, MenuAction::GoToRow).label, "Go to Row…");
+}
+
+#[test]
+fn find_next_and_previous_need_a_query() {
+    let (_storage, mut document) = ready_document();
+    let tree = english_tree(&document);
+    assert!(enabled(&tree, MenuAction::Find));
+    assert!(enabled(&tree, MenuAction::GoToRow));
+    assert!(!enabled(&tree, MenuAction::FindNext));
+    assert!(!enabled(&tree, MenuAction::FindPrevious));
+
+    document.set_find_query("4");
+    let tree = english_tree(&document);
+    assert!(enabled(&tree, MenuAction::FindNext));
+    assert!(enabled(&tree, MenuAction::FindPrevious));
+}
+
+#[test]
+fn find_shortcuts_follow_the_platform_and_leave_the_filter_on_f() {
+    let pressed = |modifiers: egui::Modifiers, key: egui::Key| {
+        let actions = Rc::new(RefCell::new(Vec::new()));
+        let recorded = Rc::clone(&actions);
+        let mut harness = UiHarness::compact(Theme::desktop_light(), move |ui| {
+            if let Some(action) = shortcuts::consume(ui.ctx(), false) {
+                recorded.borrow_mut().push(action);
+            }
+            ui.label("Background");
+        });
+        harness.run();
+        harness.key_press_modifiers(modifiers, key);
+        harness.run();
+        actions.borrow().clone()
+    };
+    let command = egui::Modifiers::COMMAND;
+    let shift = egui::Modifiers::SHIFT;
+
+    assert_eq!(pressed(command, egui::Key::F), [MenuAction::ToggleFilter]);
+    if cfg!(target_os = "macos") {
+        let find = command.plus(egui::Modifiers::ALT);
+        assert_eq!(pressed(find, egui::Key::F), [MenuAction::Find]);
+        assert_eq!(pressed(command, egui::Key::G), [MenuAction::FindNext]);
+        assert_eq!(
+            pressed(command.plus(shift), egui::Key::G),
+            [MenuAction::FindPrevious]
+        );
+        assert_eq!(pressed(command, egui::Key::L), [MenuAction::GoToRow]);
+    } else {
+        assert_eq!(
+            pressed(command.plus(shift), egui::Key::F),
+            [MenuAction::Find]
+        );
+        assert_eq!(
+            pressed(egui::Modifiers::NONE, egui::Key::F3),
+            [MenuAction::FindNext]
+        );
+        assert_eq!(pressed(shift, egui::Key::F3), [MenuAction::FindPrevious]);
+        assert_eq!(pressed(command, egui::Key::G), [MenuAction::GoToRow]);
+    }
 }
 
 #[test]

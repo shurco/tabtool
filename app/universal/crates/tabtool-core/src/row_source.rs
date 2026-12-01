@@ -21,6 +21,16 @@ pub trait RowSource: Send + Sync {
 
     /// Returns the cell text, or an empty string for any invalid index.
     fn cell(&self, row: usize, column: usize) -> String;
+
+    /// The cells of each of `rows`, [`RowSource::column_count`] per row; an
+    /// invalid row gives empty cells. A source that decodes in blocks reads
+    /// each block once here, so a scan over many rows should use it.
+    fn cells_of_rows(&self, rows: &[usize]) -> Vec<Vec<String>> {
+        let columns = self.column_count();
+        rows.iter()
+            .map(|&row| (0..columns).map(|column| self.cell(row, column)).collect())
+            .collect()
+    }
 }
 
 impl RowSource for CsvTable {

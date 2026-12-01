@@ -13,6 +13,10 @@ pub enum OverflowItem {
     Share,
     /// Save a copy of a large document.
     SaveAs,
+    /// Open the find bar on its search field.
+    Find,
+    /// Open the find bar on its row field.
+    GoToRow,
 }
 
 impl OverflowItem {
@@ -24,6 +28,8 @@ impl OverflowItem {
             Self::About => "About",
             Self::Share => "Share",
             Self::SaveAs => "Save As",
+            Self::Find => "Find…",
+            Self::GoToRow => "Go to Row…",
         }
     }
 }

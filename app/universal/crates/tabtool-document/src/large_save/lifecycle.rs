@@ -219,6 +219,10 @@ impl Document {
             .file_path
             .clone()
             .ok_or(LargeFileSaveError::IndexingNotFinished)?;
+        // A filter scan or a find holds the source, and with it the mapping,
+        // too. The interrupted filter re-runs once the save puts a source back.
+        self.row_filter.interrupt_job();
+        self.find.cancel_job();
         let target = destination
             .map(Path::to_path_buf)
             .unwrap_or_else(|| source_path.clone());
@@ -260,6 +264,7 @@ impl Document {
         self.file_path = Some(path);
         self.large_status = LargeStatus::Ready;
         self.phase = DocumentPhase::Ready;
+        self.resume_interrupted_filter();
     }
 
     /// Puts a restored mapping back and reports it as ready.
@@ -274,6 +279,7 @@ impl Document {
         self.large_status = LargeStatus::Ready;
         self.phase = DocumentPhase::Ready;
         self.refresh_large_staleness();
+        self.resume_interrupted_filter();
     }
 
     /// Restores the original state, or clears the mode when it is gone.

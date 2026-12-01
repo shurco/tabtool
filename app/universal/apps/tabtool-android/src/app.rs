@@ -16,7 +16,7 @@ use std::time::Instant;
 
 use eframe::egui::{Frame, Panel, Ui, UiBuilder};
 use tabtool_core::Locale;
-use tabtool_document::{Document, DocumentError, LargeStatus, StdStorage};
+use tabtool_document::{Document, DocumentError, FindField, LargeStatus, StdStorage};
 use tabtool_i18n::{ERROR_GENERIC, ERROR_OPEN, ERROR_SAVE, Language, tr};
 use tabtool_platform::{parse_locale, prefers_chinese_encoding};
 use tabtool_settings::Settings;

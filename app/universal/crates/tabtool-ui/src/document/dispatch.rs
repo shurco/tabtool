@@ -102,6 +102,27 @@ pub fn sync_selection_to_grid(document: &Document, state: &mut GridState) {
     }
 }
 
+/// Scrolls the grid to the document's latest find match or Go to Row target
+/// and selects its row, once per request.
+///
+/// The keyboard focus stays where it is, so Return in the find field keeps
+/// finding the next match.
+pub fn reveal_find_target(document: &Document, state: &mut GridState) {
+    let Some(reveal) = document.find().reveal() else {
+        return;
+    };
+    if reveal.id == state.revealed {
+        return;
+    }
+    state.revealed = reveal.id;
+    sync_selection_to_grid(document, state);
+    if let Some(row) = model_row_to_display(document, reveal.position.row) {
+        let focus = GridFocus::new(row, reveal.position.column);
+        state.focus = Some(focus);
+        state.scroll_to_cell(focus);
+    }
+}
+
 /// Copies the grid selection into the document as model rows.
 ///
 /// The view calls this after drawing so toolbar enablement and menu commands

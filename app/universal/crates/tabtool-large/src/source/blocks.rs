@@ -1,10 +1,12 @@
 //! The decoded-block cache behind [`LargeCSVSource`].
 
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use super::LargeCSVSource;
 use crate::block::LargeBlock;
 use crate::index::RowIndex;
+use crate::overlay::CellKey;
 use crate::{LargeFile, lock};
 
 const CACHE_CAPACITY: usize = 64;
@@ -70,6 +72,69 @@ impl LargeCSVSource {
             state.index = fresh;
         }
         Arc::clone(&state.index)
+    }
+
+    /// Reads the blocks of `rows` straight from the file, bypassing the cache
+    /// the grid uses, so several threads can scan at once without evicting
+    /// the rows on screen. Each block is decoded once per call; edits win over
+    /// the file's bytes, as in [`LargeCSVSource::cell`].
+    pub(super) fn block_cells(&self, rows: &[usize]) -> Vec<Vec<String>> {
+        let index = self.index();
+        let offset = self.header_offset();
+        let count = self
+            .visible_rows(index.scanned_bytes, index.row_count)
+            .saturating_sub(offset);
+        let columns = index.max_field_count.min(LargeFile::MAX_COLUMNS);
+        let file_size = index.scanned_bytes.min(self.file.size());
+        let readable = self.file.is_readable();
+        let edits = if self.overlay.is_empty() {
+            HashMap::new()
+        } else {
+            self.overlay.copy()
+        };
+        let mut decoded: Option<(usize, Vec<Vec<String>>)> = None;
+        rows.iter()
+            .map(|&row| {
+                if !readable || row >= count {
+                    return vec![String::new(); columns];
+                }
+                let physical = row + offset;
+                let number = physical / LargeFile::BLOCK_ROWS;
+                if decoded
+                    .as_ref()
+                    .is_none_or(|(decoded, _)| *decoded != number)
+                {
+                    let rows = index.block_range(number, file_size).map(|range| {
+                        self.file.with_bytes(range, |bytes| {
+                            LargeBlock::decode_indexed(
+                                bytes,
+                                &self.configuration,
+                                index.block_row_count(number),
+                            )
+                            .rows
+                        })
+                    });
+                    decoded = Some((number, rows.unwrap_or_default()));
+                }
+                let block_rows = decoded.as_ref().map_or(&[][..], |(_, rows)| rows);
+                let mut cells = block_rows
+                    .get(physical % LargeFile::BLOCK_ROWS)
+                    .cloned()
+                    .unwrap_or_default();
+                cells.resize(columns, String::new());
+                if !edits.is_empty() {
+                    for (column, cell) in cells.iter_mut().enumerate() {
+                        if let Some(text) = edits.get(&CellKey {
+                            row: physical,
+                            column,
+                        }) {
+                            cell.clone_from(text);
+                        }
+                    }
+                }
+                cells
+            })
+            .collect()
     }
 
     /// The decoded block, from the cache or the file; `None` when it is not
