@@ -125,7 +125,7 @@ cd tabtool
 	.oss__ask {
 		margin-top: 26px;
 		max-width: 40ch;
-		font-family: var(--serif);
+		font-weight: 500;
 		font-size: clamp(1.2rem, 1.9vw, 1.5rem);
 		line-height: 1.25;
 		color: var(--paper);

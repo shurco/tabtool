@@ -39,7 +39,7 @@
 	}
 
 	.roadmap__name {
-		font-family: var(--serif);
+		font-weight: 600;
 		font-size: 1.5rem;
 		letter-spacing: -0.01em;
 	}
