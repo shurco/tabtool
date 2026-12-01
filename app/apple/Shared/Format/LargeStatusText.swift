@@ -10,7 +10,11 @@ enum LargeStatusText {
         String(localized: "Saving… \(percent(fraction))%")
     }
 
-    private static func percent(_ fraction: Double) -> Int {
+    static func filtering(fraction: Double) -> String {
+        String(localized: "Filtering… \(percent(fraction))%")
+    }
+
+    static func percent(_ fraction: Double) -> Int {
         Int(min(max(fraction, 0), 1) * 100)
     }
 }

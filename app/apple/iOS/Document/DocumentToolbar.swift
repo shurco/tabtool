@@ -64,6 +64,13 @@ extension DocumentView {
 
     private var optionsMenu: some View {
         Menu {
+            Button("Find…", systemImage: "text.magnifyingglass") { document.showFind() }
+                .disabled(!document.canFind)
+                .accessibilityIdentifier("find")
+            Button("Go to Row…", systemImage: "arrow.right.to.line") { document.showGoToRow() }
+                .disabled(!document.canFind)
+                .accessibilityIdentifier("go-to-row")
+            Divider()
             Button("Format…") { showsFormatSheet = true }
             Button("Settings…") { showsSettings = true }
                 .accessibilityIdentifier("settings")

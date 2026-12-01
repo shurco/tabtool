@@ -47,6 +47,12 @@ final class CSVDocument: ObservableObject, @preconcurrency ReferenceFileDocument
     /// The row filter; its changes republish the document once `load()` ran.
     let rowFilter = RowFilterModel()
     var filterObservation: AnyCancellable?
+
+    /// The find bar; its changes republish the document once `load()` ran.
+    let finder = FindModel()
+    var findObservation: AnyCancellable?
+    /// The cell the grid should scroll to next, set by find and Go to Row.
+    @Published var revealRequest: RevealRequest?
     private(set) var fileURL: URL?
 
     /// Whether the loaded bytes began with a UTF-8 BOM. Captured in every
@@ -223,6 +229,7 @@ final class CSVDocument: ObservableObject, @preconcurrency ReferenceFileDocument
             undoManager = UndoManager()
         }
         observeRowFilter()
+        observeFinder()
         if let task = loadTask {
             _ = await task.value
             return
