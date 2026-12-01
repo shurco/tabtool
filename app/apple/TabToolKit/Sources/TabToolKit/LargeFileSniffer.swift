@@ -18,7 +18,9 @@ public enum LargeFileSniffer {
     }
 
     /// Throws when the scanner cannot handle `configuration`: a refused
-    /// encoding, or a separator, quote or escape that is not one ASCII character.
+    /// encoding, a separator, quote or escape that is not one ASCII character,
+    /// or, for GBK, one that can also be a trail byte of a Chinese character
+    /// (`0`-`9`, `@`-`~`, which covers `\\` and `|`).
     public static func validate(_ configuration: CSVConfiguration) throws {
         guard isByteScannable(configuration.encoding) else {
             throw CSVError.unsupportedLargeFileEncoding
@@ -28,6 +30,16 @@ public enum LargeFileSniffer {
         guard delimiters.allSatisfy({ $0.utf8.count <= 1 && $0.utf8.allSatisfy { $0 < 0x80 } }) else {
             throw CSVError.unsupportedLargeFileDelimiter
         }
+        if configuration.encoding == SupportedEncodings.gbk,
+           delimiters.contains(where: { $0.utf8.contains(where: isGBKASCIITrailByte) }) {
+            throw CSVError.unsupportedLargeFileDelimiter
+        }
+    }
+
+    /// Whether `byte` can be the second or fourth byte of a GBK or GB18030
+    /// character: the scanner would mistake it for a delimiter inside a character.
+    private static func isGBKASCIITrailByte(_ byte: UInt8) -> Bool {
+        (0x30...0x39).contains(byte) || (0x40...0x7E).contains(byte)
     }
 
     /// Detects the configuration from the first `LargeFile.sampleBytes` bytes.

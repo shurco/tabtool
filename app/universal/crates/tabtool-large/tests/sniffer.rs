@@ -174,6 +174,62 @@ fn accepts_ascii_configurations() {
     assert!(validate(&configuration).is_ok());
 }
 
+/// A GBK file with `淺` (0x9C 0x5C) at the end of a quoted field: a byte
+/// scanner with `\` as escape would take 0x5C for an escape and swallow the
+/// row break, although the parser decodes the field correctly.
+const GBK_BACKSLASH_TRAIL: &[u8] = b"a,\"\x9C\x5C\"\nb,c\n";
+
+/// A GBK file with `亅` (0x81 0x7C): a byte scanner with `|` as separator
+/// would count the trail byte as a separator.
+const GBK_PIPE_TRAIL: &[u8] = b"\x81\x7C|x\ny|z\n";
+
+#[test]
+fn check_refuses_gbk_with_delimiters_that_are_gbk_trail_bytes() {
+    let backslash = CsvConfiguration {
+        encoding: Encoding::Gbk,
+        escape_character: "\\".to_owned(),
+        ..CsvConfiguration::default()
+    };
+    let pipe = CsvConfiguration {
+        encoding: Encoding::Gbk,
+        column_separator: "|".to_owned(),
+        ..CsvConfiguration::default()
+    };
+    for (bytes, configuration) in [(GBK_BACKSLASH_TRAIL, backslash), (GBK_PIPE_TRAIL, pipe)] {
+        with_mapped(bytes, |file| {
+            assert_eq!(
+                check(file, &configuration),
+                Err(CsvError::UnsupportedLargeFileDelimiter),
+                "{configuration:?}"
+            );
+        });
+    }
+}
+
+#[test]
+fn gbk_accepts_delimiters_outside_the_trail_byte_range() {
+    for separator in [",", ";", "\t", ":"] {
+        let configuration = CsvConfiguration {
+            encoding: Encoding::Gbk,
+            column_separator: separator.to_owned(),
+            ..CsvConfiguration::default()
+        };
+        assert!(validate(&configuration).is_ok(), "{separator:?}");
+    }
+    for separator in ["0", "@", "|", "~"] {
+        let configuration = CsvConfiguration {
+            encoding: Encoding::Gbk,
+            column_separator: separator.to_owned(),
+            ..CsvConfiguration::default()
+        };
+        assert_eq!(
+            validate(&configuration),
+            Err(CsvError::UnsupportedLargeFileDelimiter),
+            "{separator:?}"
+        );
+    }
+}
+
 #[test]
 fn validate_rejects_refused_encodings() {
     let configuration = CsvConfiguration {
