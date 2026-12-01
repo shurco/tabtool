@@ -88,11 +88,13 @@ struct DocumentView: View {
                 #if os(iOS)
                 DocumentStatusBar(table: source, configuration: document.configuration,
                                   visibleRowCount: document.rowFilter.visibleRows?.count,
+                                  filterProgress: document.rowFilter.progress,
                                   status: document.largeStatus, onCancelSave: document.cancelLargeSave,
                                   onOpenFormat: { showsFormatSheet = true })
                 #else
                 DocumentStatusBar(table: source, configuration: document.configuration,
                                   visibleRowCount: document.rowFilter.visibleRows?.count,
+                                  filterProgress: document.rowFilter.progress,
                                   status: document.largeStatus, onCancelSave: document.cancelLargeSave)
                 #endif
             }
@@ -254,6 +256,10 @@ struct DocumentView: View {
                         Divider()
                     }
                     #endif
+                    if document.canFind, document.finder.isBarVisible {
+                        FindBar(document: document)
+                        Divider()
+                    }
                     CSVGrid(document: document, isEditable: document.canEditCells,
                             allowsStructuralEdits: !document.isLargeMode)
                 }

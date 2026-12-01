@@ -50,7 +50,8 @@ impl Document {
     /// The file bytes and the overlay are untouched; only the source's row
     /// mapping and the configuration move. One [`crate::UndoAction::ToggleHeader`]
     /// step restores the previous mapping. A stale or indexing document
-    /// refuses the toggle.
+    /// refuses the toggle. An applied filter is re-run, because every display
+    /// row moves by one.
     pub fn set_large_header_enabled(&mut self, enabled: bool) {
         let previous = self.configuration.first_row_as_header;
         if !self.apply_large_header_value(enabled) {
@@ -92,6 +93,7 @@ impl Document {
         self.configuration.first_row_as_header = enabled;
         self.bump_revision();
         self.trim_selection();
+        self.refresh_filter();
         true
     }
 

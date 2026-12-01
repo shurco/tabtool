@@ -7,7 +7,7 @@
 //! text in the cell it came from and applies every edit exactly once.
 
 use tabtool_core::Locale;
-use tabtool_document::Document;
+use tabtool_document::{Document, FindField};
 
 use super::editor_state::{MobileEdit, MobileEditTarget, MobileEditorState, PendingWork};
 use super::editor_targets::column_of;
@@ -15,6 +15,7 @@ use super::{MobileToolbarResponse, TouchTextInput, TouchTextInputOutcome};
 use crate::document::{
     apply_grid_action, poll_large_state, sync_selection_to_document, sync_selection_to_grid,
 };
+use crate::find::FindAction;
 use crate::grid::{Clipboard, GridAction, GridOptions, GridState};
 
 mod open;
@@ -68,8 +69,10 @@ impl<'a> EditorSession<'a> {
                 let Some(edit) = self.editor.editing.take() else {
                     return;
                 };
-                self.apply_text(&edit, &text);
                 let work = self.editor.pending.take().unwrap_or_default();
+                // A bar button that waited for this commit runs the search
+                // itself; otherwise the commit is the field's Return.
+                self.apply_text(&edit, &text, work.find.is_none());
                 self.run_work(work, Some(&edit));
             }
             Some(TouchTextInputOutcome::Cancelled) => {
@@ -143,6 +146,12 @@ impl<'a> EditorSession<'a> {
         }
         pending.undo |= work.undo;
         pending.show_format_bar |= work.show_format_bar;
+        if work.open_find.is_some() {
+            pending.open_find = work.open_find;
+        }
+        if work.find.is_some() {
+            pending.find = work.find;
+        }
     }
 
     fn run_work(&mut self, work: PendingWork, origin: Option<&MobileEdit>) {
@@ -157,6 +166,12 @@ impl<'a> EditorSession<'a> {
         }
         if let Some(direction) = work.move_to {
             self.move_after(origin, direction);
+        }
+        if let Some(action) = work.find {
+            action.apply(self.document);
+        }
+        if let Some(field) = work.open_find {
+            self.begin_find_edit(field);
         }
         let mut toolbar = work.toolbar;
         if toolbar.undo {
@@ -177,7 +192,7 @@ impl<'a> EditorSession<'a> {
         self.editor.deferred_format_bar |= work.show_format_bar;
     }
 
-    fn apply_text(&mut self, edit: &MobileEdit, text: &str) {
+    fn apply_text(&mut self, edit: &MobileEdit, text: &str, submit: bool) {
         match edit.target {
             MobileEditTarget::Cell { row, column } => {
                 self.apply_action(GridAction::CommitCell {
@@ -194,6 +209,18 @@ impl<'a> EditorSession<'a> {
                     column,
                     name: text.to_owned(),
                 });
+            }
+            MobileEditTarget::Find(FindField::Find) => {
+                self.document.set_find_query(text);
+                if submit {
+                    FindAction::Next.apply(self.document);
+                }
+            }
+            MobileEditTarget::Find(FindField::Row) => {
+                text.clone_into(&mut self.document.find_mut().row_text);
+                if submit {
+                    FindAction::GoToRow.apply(self.document);
+                }
             }
         }
     }

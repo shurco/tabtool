@@ -22,6 +22,7 @@ use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 use std::time::{Duration, Instant};
 
+use tabtool_core::{CellFinder, FilterCriterion, FilterOperator, RowFilter};
 use tabtool_large::{
     CellKey, CellOverlay, LargeCSVSource, LargeFile, LargeFileIndexer, MappedFile, sniff, write,
 };
@@ -42,6 +43,8 @@ const SAMPLE_COLUMN: usize = 3;
 const FOOTPRINT_SAMPLE_COLUMN: usize = 1;
 const SCROLL_ROWS: usize = 100_000;
 const SAMPLE_READS: usize = 10_000;
+const FILTER_VALUE: &str = "text42";
+const MISSING_TEXT: &str = "no such text";
 const MAX_EDITS: usize = 1_000;
 const EDIT_COUNTS: [usize; 3] = [0, 1, MAX_EDITS];
 
@@ -196,6 +199,29 @@ fn run() -> Result<(), String> {
         let _ = source.cell(random.below(rows), FOOTPRINT_SAMPLE_COLUMN.min(columns - 1));
     }
     report.add("Footprint after 10k random reads", mib(footprint()));
+
+    eprintln!("bench-large: filtering and finding ...");
+    let filter = RowFilter {
+        criteria: vec![FilterCriterion {
+            id: 1,
+            is_enabled: true,
+            column_id: source.column_ids().get(SAMPLE_COLUMN).copied(),
+            op: FilterOperator::Contains,
+            value: FILTER_VALUE.to_owned(),
+        }],
+    };
+    let filtered = Instant::now();
+    let matches = filter.matching_rows(&source, &configuration.decimal_mark);
+    report.add(
+        "Filter all rows (contains, 1 column)",
+        format!("{}, {} matches", seconds(filtered.elapsed()), matches.len()),
+    );
+    let found = Instant::now();
+    let outcome = CellFinder::find(MISSING_TEXT, &source, None, None, true, |_| false);
+    report.add(
+        "Find with no match (all cells)",
+        format!("{}, {outcome:?}", seconds(found.elapsed())),
+    );
 
     for count in EDIT_COUNTS {
         eprintln!("bench-large: saving with {count} edits ...");

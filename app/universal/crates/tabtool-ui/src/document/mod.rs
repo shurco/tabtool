@@ -26,11 +26,14 @@ use tabtool_i18n::Language;
 use crate::grid::{Clipboard, GridAction, GridAppearance, GridState};
 use crate::theme::current;
 
-pub use dispatch::{apply_grid_action, sync_selection_to_document, sync_selection_to_grid};
+pub use dispatch::{
+    apply_grid_action, reveal_find_target, sync_selection_to_document, sync_selection_to_grid,
+};
 pub use error_overlay::{alert_message, error_message};
 pub use format_bar::FormatBarAction;
 pub use panels::grid_options;
-pub use progress::{indexing_text, saving_text};
+pub(crate) use progress::grouped_count;
+pub use progress::{indexing_text, percent, saving_text};
 pub(crate) use status_line::rows_text;
 pub use status_line::{document_summary, status_summary};
 
@@ -223,6 +226,7 @@ impl DocumentView<'_> {
                 actions.push(DocumentAction::Export);
             }
             self.show_filter_bar(ui);
+            self.show_find_bar(ui);
         }
 
         self.show_status(ui, &mut actions);
@@ -238,6 +242,7 @@ impl DocumentView<'_> {
         self.show_large_banner(ui);
         self.show_save_error(ui);
 
+        reveal_find_target(self.document, self.state);
         let grid_actions = egui::CentralPanel::default()
             .frame(Frame::new().fill(current(ui.ctx()).colors.content_background))
             .show(ui, |ui| self.show_content(ui))

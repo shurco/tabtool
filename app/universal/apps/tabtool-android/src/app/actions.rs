@@ -139,6 +139,8 @@ impl AndroidApp {
                 OverflowItem::About => self.open_sheet(SheetKind::About),
                 OverflowItem::Share => self.request_share(),
                 OverflowItem::SaveAs => self.start_save_copy(),
+                OverflowItem::Find => self.show_find(FindField::Find),
+                OverflowItem::GoToRow => self.show_find(FindField::Row),
             }
         }
         match response.large {
@@ -151,6 +153,13 @@ impl AndroidApp {
         }
         if let Some(url) = &response.open_link {
             self.host.open_url(url);
+        }
+    }
+
+    /// Opens the editor's find bar on `field`.
+    fn show_find(&mut self, field: FindField) {
+        if let Some(editor) = &mut self.editor {
+            editor.document.show_find(field);
         }
     }
 

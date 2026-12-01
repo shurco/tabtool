@@ -1,6 +1,7 @@
 //! Opening, placing and moving the native editor over a cell or a header.
 
 use egui::Rect;
+use tabtool_document::FindField;
 
 use super::EditorSession;
 use crate::grid::{CellEditor, GridEditRequest, GridFocus, MoveDirection, move_after_commit};
@@ -100,6 +101,22 @@ impl<'a> EditorSession<'a> {
             .select_column(column, false, false, &mut self.state.anchor);
         self.editor.editing = Some(MobileEdit {
             target: MobileEditTarget::Column(id),
+            text,
+            opened: false,
+            awaiting_commit: false,
+        });
+        self.maybe_open();
+    }
+
+    /// Opens the platform editor over a find bar field.
+    pub(super) fn begin_find_edit(&mut self, field: FindField) {
+        let find = self.document.find();
+        let text = match field {
+            FindField::Find => find.query().to_owned(),
+            FindField::Row => find.row_text.clone(),
+        };
+        self.editor.editing = Some(MobileEdit {
+            target: MobileEditTarget::Find(field),
             text,
             opened: false,
             awaiting_commit: false,

@@ -61,6 +61,12 @@ struct LargeFileBenchmarkTests {
         for _ in 0..<10_000 { _ = source.cell(row: Int(random.next() % UInt64(source.rowCount)), column: 1) }
         add("Footprint after 10k random reads", Self.mib(physFootprint()))
 
+        let criterion = FilterCriterion(columnID: source.columnIDs[3], op: .contains, value: "text42")
+        let (matches, filtering) = Self.measure { RowFilter(criteria: [criterion]).matchingRows(in: source) }
+        add("Filter all rows (contains, 1 column)", "\(Self.seconds(filtering)), \(matches.count) matches")
+        let (missing, finding) = Self.measure { CellFinder.find("no such text", in: source, after: nil) }
+        add("Find with no match (all cells)", "\(Self.seconds(finding)), \(missing)")
+
         for count in [0, 1, 1000] {
             let edits = try Self.edit(source, count: count, random: &random)
             let output = dir.url.appendingPathComponent("saved.csv")

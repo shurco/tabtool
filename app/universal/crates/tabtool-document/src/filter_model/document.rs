@@ -1,13 +1,15 @@
 //! The document side of the row filter: availability, evaluation against
-//! the table, the row-structure lock, the export table and the selection
-//! trim.
+//! the table or the large-file source, the row-structure lock, the export
+//! table and the selection trim.
 
 use std::collections::{BTreeSet, HashSet};
+use std::sync::Arc;
 
-use tabtool_core::{CriterionId, CsvTable};
+use tabtool_core::{CriterionId, CsvTable, RowFilter, RowSource};
 
 use super::RowFilterModel;
 use crate::Document;
+use crate::types::LargeStatus;
 
 impl Document {
     /// The row filter model of this document.
@@ -22,52 +24,103 @@ impl Document {
 
     /// Whether the filter bar and its commands are available.
     ///
-    /// Large documents and documents that are still loading or failed to read
-    /// cannot filter.
+    /// An in-memory document must have a ready table. A large document must
+    /// have its source installed and be [`LargeStatus::Ready`]: fully
+    /// indexed, not saving and not stale. Documents that are still loading or
+    /// failed to read cannot filter.
     pub fn can_filter(&self) -> bool {
-        !self.is_large_mode() && self.can_edit_content()
+        if self.is_large_mode() {
+            return self.large.is_some() && self.large_status == LargeStatus::Ready;
+        }
+        self.can_edit_content()
     }
 
-    /// Applies every enabled draft criterion to the current table.
+    /// Applies every enabled draft criterion to the current rows.
+    ///
+    /// A large file is scanned in the background; see
+    /// [`Document::filter_progress`].
     pub fn apply_all_filters(&mut self) {
         if !self.can_filter() {
             return;
         }
-        let Some(table) = self.table.as_deref() else {
-            return;
-        };
-        self.row_filter
-            .apply_all(table, &self.configuration.decimal_mark);
-        self.keep_selection_visible();
+        let filter = self.row_filter.draft_filter();
+        self.run_filter(filter);
     }
 
-    /// Applies one draft criterion alone to the current table.
+    /// Applies one draft criterion alone to the current rows.
     pub fn apply_filter(&mut self, criterion_id: CriterionId) {
         if !self.can_filter() {
+            return;
+        }
+        let Some(filter) = self.row_filter.single_filter(criterion_id) else {
+            return;
+        };
+        self.run_filter(filter);
+    }
+
+    /// Removes the applied filter, cancels a running scan and resets the
+    /// draft criteria.
+    pub fn clear_filter(&mut self) {
+        self.row_filter.clear();
+    }
+
+    /// Re-evaluates the applied filter after the table was replaced or undone,
+    /// or after a large file was re-indexed or its header toggled.
+    ///
+    /// Cell edits skip this on purpose, so an edited row stays in view.
+    pub fn refresh_filter(&mut self) {
+        let source: &dyn RowSource = if let Some(large) = &self.large {
+            large.source.as_ref()
+        } else if let Some(table) = self.table.as_deref() {
+            table
+        } else {
+            return;
+        };
+        let Some(filter) = self.row_filter.refreshed_filter(source) else {
+            return;
+        };
+        self.run_filter(filter);
+    }
+
+    /// The share of rows a running large-file filter scan has read, or `None`
+    /// when no scan runs.
+    pub fn filter_progress(&self) -> Option<f64> {
+        self.row_filter.progress()
+    }
+
+    /// Re-runs the filter scan a streaming save stopped, once the save has put
+    /// a source back.
+    pub(crate) fn resume_interrupted_filter(&mut self) {
+        if let Some(filter) = self.row_filter.take_interrupted()
+            && self.can_filter()
+        {
+            self.run_filter(filter);
+        }
+    }
+
+    /// Publishes a finished large-file filter scan; polling calls it.
+    pub(crate) fn poll_filter_job(&mut self) {
+        if self.row_filter.poll_job() {
+            self.keep_selection_visible();
+        }
+    }
+
+    /// Evaluates `filter` against the table at once, or starts a background
+    /// scan of the large source.
+    fn run_filter(&mut self, filter: RowFilter) {
+        if let Some(large) = &self.large {
+            self.row_filter.start(
+                filter,
+                Arc::clone(&large.source),
+                &self.configuration.decimal_mark,
+            );
             return;
         }
         let Some(table) = self.table.as_deref() else {
             return;
         };
         self.row_filter
-            .apply(criterion_id, table, &self.configuration.decimal_mark);
-        self.keep_selection_visible();
-    }
-
-    /// Removes the applied filter and resets the draft criteria.
-    pub fn clear_filter(&mut self) {
-        self.row_filter.clear();
-    }
-
-    /// Re-evaluates the applied filter after the table was replaced or undone.
-    ///
-    /// Cell edits skip this on purpose, so an edited row stays in view.
-    pub fn refresh_filter(&mut self) {
-        let Some(table) = self.table.as_deref() else {
-            return;
-        };
-        self.row_filter
-            .refresh(table, &self.configuration.decimal_mark);
+            .evaluate(filter, table, &self.configuration.decimal_mark);
         self.keep_selection_visible();
     }
 

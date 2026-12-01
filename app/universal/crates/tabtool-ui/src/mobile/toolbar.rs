@@ -27,6 +27,7 @@ pub struct MobileToolbar<'a> {
     can_export: bool,
     can_share: bool,
     large: bool,
+    can_find: bool,
 }
 
 impl<'a> MobileToolbar<'a> {
@@ -44,6 +45,7 @@ impl<'a> MobileToolbar<'a> {
             can_export: false,
             can_share: false,
             large: false,
+            can_find: false,
         }
     }
 
@@ -82,6 +84,12 @@ impl<'a> MobileToolbar<'a> {
     /// Offer Save As in the overflow menu for a large document.
     pub fn large(mut self, large: bool) -> Self {
         self.large = large;
+        self
+    }
+
+    /// Offer Find and Go to Row in the overflow menu.
+    pub fn find(mut self, can_find: bool) -> Self {
+        self.can_find = can_find;
         self
     }
 
@@ -236,11 +244,15 @@ impl<'a> MobileToolbar<'a> {
             colors.label,
         );
 
-        let mut items = vec![
+        let mut items = Vec::new();
+        if self.can_find {
+            items.extend([OverflowItem::Find, OverflowItem::GoToRow]);
+        }
+        items.extend([
             OverflowItem::Format,
             OverflowItem::Settings,
             OverflowItem::About,
-        ];
+        ]);
         if self.can_share {
             items.push(OverflowItem::Share);
         }

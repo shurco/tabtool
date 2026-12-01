@@ -25,6 +25,11 @@ pub fn saving_text(language: Language, fraction: f64) -> String {
     fill_percent(tr(language, "Saving… %lld%%"), percent(fraction))
 }
 
+/// The localized "Filtering…" line with the scanned share of a large file.
+pub fn filtering_text(language: Language, fraction: f64) -> String {
+    fill_percent(tr(language, "Filtering… %lld%%"), percent(fraction))
+}
+
 /// Draws a small progress bar filling `fraction` of `width`.
 pub fn progress_bar(ui: &mut Ui, fraction: f64, width: f32) {
     let theme = current(ui.ctx());
@@ -97,7 +102,14 @@ fn fill(template: &str, percent: i64, rows: &str) -> String {
 mod tests {
     use tabtool_core::Locale;
 
-    use super::{grouped_count, grouping_separator, percent};
+    use tabtool_i18n::Language;
+
+    use super::{filtering_text, grouped_count, grouping_separator, percent};
+
+    #[test]
+    fn filtering_text_shows_the_scanned_percent() {
+        assert_eq!(filtering_text(Language::En, 0.5), "Filtering… 50%");
+    }
 
     fn locale(code: &str) -> Locale {
         Locale::try_from_str(code).expect("a valid test locale")

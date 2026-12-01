@@ -60,6 +60,31 @@ impl DocumentView<'_> {
             });
     }
 
+    pub(super) fn show_find_bar(&mut self, ui: &mut Ui) {
+        if !self.document.can_find() || !self.document.find().is_bar_visible() {
+            return;
+        }
+        let theme = current(ui.ctx());
+        egui::Panel::top("document-find-bar")
+            .frame(
+                Frame::new()
+                    .fill(theme.colors.header_background)
+                    .inner_margin(egui::Margin::symmetric(10, 6)),
+            )
+            .show_separator_line(true)
+            .show(ui, |ui| {
+                if let Some(action) = crate::find::show(
+                    ui,
+                    self.document,
+                    self.language,
+                    self.locale,
+                    !self.input_blocked,
+                ) {
+                    self.apply_find_action(action);
+                }
+            });
+    }
+
     pub(super) fn show_format_bar(&mut self, ui: &mut Ui) {
         if !self.show_format_bar {
             return;

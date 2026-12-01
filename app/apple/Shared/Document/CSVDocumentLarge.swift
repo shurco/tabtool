@@ -120,6 +120,8 @@ extension CSVDocument {
 
     private func startLargeSource(file: MappedFile, configuration: CSVConfiguration,
                                   overlay: CellOverlay, access: SecurityScope) {
+        rowFilter.cancelEvaluation()
+        finder.cancel()
         let indexer = LargeFileIndexer(file: file, configuration: configuration)
         indexer.start { _ in }
         let source = LargeCSVSource(file: file, configuration: configuration, indexer: indexer,
@@ -128,13 +130,17 @@ extension CSVDocument {
         pollLargeIndexing(of: source)
     }
 
-    /// Publishes the indexing progress at 4 Hz until the index is complete.
+    /// Publishes the indexing progress at 4 Hz until the index is complete,
+    /// then runs the applied filter again over the new index.
     private func pollLargeIndexing(of source: LargeCSVSource) {
         Task { [weak self] in
             while let self, self.largeSource === source {
                 let finished = source.isIndexed
                 self.setLargeStatus(finished ? .ready : .indexing(source.indexingFraction))
-                if finished { return }
+                if finished {
+                    self.refreshFilter()
+                    return
+                }
                 try? await Task.sleep(for: .milliseconds(250))
             }
         }
@@ -191,6 +197,7 @@ extension CSVDocument {
         updated.firstRowAsHeader = enabled
         source.setHeaderEnabled(enabled)
         publishLarge(source: source, configuration: updated, phase: phase, access: largeAccess)
+        refreshFilter()
         registerAction("Toggle Header") { document in
             document.setLargeHeaderEnabled(previous)
         }

@@ -102,6 +102,43 @@ public final class LargeCSVSource: RowSource, @unchecked Sendable {
         return baseCell(physical: physical, column: column)
     }
 
+    /// Reads the blocks of `rows` straight from the file, bypassing the cache
+    /// the grid uses, so several threads can scan at once without evicting
+    /// the rows on screen. Edits win over the file's bytes, as in `cell`.
+    public func cells(ofRows rows: [Int]) -> [[String]] {
+        let index = indexer.snapshot
+        let offset = headerOffset
+        let count = max(0, visibleRows(index) - offset)
+        let columns = min(index.maxFieldCount, LargeFile.maxColumns)
+        let fileSize = min(index.scannedBytes, file.size)
+        let readable = file.isReadable
+        let edits = overlay.isEmpty ? [:] : overlay.copy()
+        let empty = [String](repeating: "", count: columns)
+        var decoded: (number: Int, rows: [[String]])?
+        return rows.map { row in
+            guard readable, row >= 0, row < count else { return empty }
+            let physical = row + offset
+            let number = physical / LargeFile.blockRows
+            if decoded?.number != number {
+                let rows = index.blockRange(number, fileSize: fileSize).map { range in
+                    LargeBlock.decode(file.withBytes(range) { Data($0) }, configuration: configuration).rows
+                }
+                decoded = (number, rows ?? [])
+            }
+            let blockRows = decoded?.rows ?? []
+            let rowInBlock = physical % LargeFile.blockRows
+            var cells = rowInBlock < blockRows.count ? blockRows[rowInBlock] : []
+            if cells.count > columns { cells.removeLast(cells.count - columns) }
+            if cells.count < columns { cells += repeatElement("", count: columns - cells.count) }
+            if !edits.isEmpty {
+                for column in 0..<columns {
+                    if let text = edits[CellKey(row: physical, column: column)] { cells[column] = text }
+                }
+            }
+            return cells
+        }
+    }
+
     // MARK: Editing
 
     public var staleness: Staleness { file.isStale() }

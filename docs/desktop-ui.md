@@ -78,8 +78,8 @@ The macOS automated suites were run locally in this task.
       Undo, Redo, Cut, Copy, Paste, Select All, Find/Filter, Export and Quit.
 - [ ] **NOT RUN** — Menu-initiated Paste still asks the platform for the clipboard text and
       applies it when the paste event arrives.
-- [ ] **NOT RUN** — Large mode disables Select All, structural rows/columns, Sort, Filter,
-      decimal-mark changes and Export.
+- [ ] **NOT RUN** — Large mode disables Select All, structural rows/columns, Sort,
+      decimal-mark changes and Export; Filter waits for indexing and shows "Filtering… N%".
 
 ### IME and text entry — NOT RUN
 
@@ -103,6 +103,10 @@ The macOS automated suites were run locally in this task.
       outside the grid behave as documented.
 - [ ] **NOT RUN** — The filter bar shows one row per criterion, Add/Remove keep at least one
       row, Clear resets, Apply/Apply All change rows, Hide keeps the draft.
+- [ ] **NOT RUN** — The find bar opens from Edit > Find… (Cmd+Option+F / Ctrl+Shift+F) on the
+      query and from Go to Row… (Cmd+L / Ctrl+G) on the row field; Enter and Shift+Enter find
+      next and previous, F3/Shift+F3 (Cmd+G/Cmd+Shift+G) repeat, matches wrap, hidden rows
+      are skipped, and large files show "Searching… N%".
 - [ ] **NOT RUN** — The format bar order is Encoding, Separator, Quote, Decimal, Header and
       the controls disable while busy or in large mode.
 - [ ] **NOT RUN** — Needs-attention, save-error, format-alert, reparse confirmation, notice
@@ -347,8 +351,9 @@ approval.
 | 14.18 | Select All is disabled in large-file mode because a `BTreeSet` of tens of millions of rows would freeze or exhaust memory; in-memory documents keep Select All. | **Pending user approval** |
 
 Large mode also keeps the Apple capability restrictions: no structural edits,
-sorting, filters, Export, decimal-mark changes, or Cut/Paste/Delete; Copy is
-limited to 1,000,000 cells.
+sorting, Export, decimal-mark changes, or Cut/Paste/Delete; Copy is limited to
+1,000,000 cells. Filters wait for the index; Find and Go to Row work during
+indexing on the rows indexed so far.
 
 ## Known gaps and observations (not §14)
 

@@ -285,4 +285,8 @@ impl RowSource for LargeCSVSource {
     fn cell(&self, row: usize, column: usize) -> String {
         LargeCSVSource::cell(self, row, column)
     }
+
+    fn cells_of_rows(&self, rows: &[usize]) -> Vec<Vec<String>> {
+        self.block_cells(rows)
+    }
 }

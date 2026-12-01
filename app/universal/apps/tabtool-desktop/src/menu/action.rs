@@ -39,6 +39,14 @@ pub enum MenuAction {
     DeleteSelection,
     /// Select every row.
     SelectAll,
+    /// Show the find bar on its search field.
+    Find,
+    /// Find the next match.
+    FindNext,
+    /// Find the previous match.
+    FindPrevious,
+    /// Show the find bar on its row field.
+    GoToRow,
     /// Insert a row above the selection.
     AddRowAbove,
     /// Insert a row below the selection.
@@ -99,6 +107,10 @@ impl MenuAction {
             Self::Paste => "edit.paste",
             Self::DeleteSelection => "edit.delete",
             Self::SelectAll => "edit.selectAll",
+            Self::Find => "edit.find",
+            Self::FindNext => "edit.findNext",
+            Self::FindPrevious => "edit.findPrevious",
+            Self::GoToRow => "edit.goToRow",
             Self::AddRowAbove => "table.addRowAbove",
             Self::AddRowBelow => "table.addRowBelow",
             Self::AddColumnLeft => "table.addColumnLeft",
@@ -157,6 +169,10 @@ impl MenuAction {
             "edit.paste" => Self::Paste,
             "edit.delete" => Self::DeleteSelection,
             "edit.selectAll" => Self::SelectAll,
+            "edit.find" => Self::Find,
+            "edit.findNext" => Self::FindNext,
+            "edit.findPrevious" => Self::FindPrevious,
+            "edit.goToRow" => Self::GoToRow,
             "table.addRowAbove" => Self::AddRowAbove,
             "table.addRowBelow" => Self::AddRowBelow,
             "table.addColumnLeft" => Self::AddColumnLeft,

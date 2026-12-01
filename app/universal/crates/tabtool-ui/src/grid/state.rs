@@ -40,6 +40,8 @@ pub struct GridState {
     /// Touch editing opens a native editor over a cell, so the cell must be
     /// above the keyboard before the editor is placed.
     pub pending_scroll: Option<GridFocus>,
+    /// The id of the last find or Go to Row reveal the grid scrolled to.
+    pub revealed: u64,
     /// The last hovered cell.
     pub hovered: Option<(usize, usize)>,
     /// The focused cell for keyboard navigation and editing.
@@ -74,6 +76,7 @@ impl Default for GridState {
             scroll: Vec2::ZERO,
             viewport: Rect::ZERO,
             pending_scroll: None,
+            revealed: 0,
             hovered: None,
             focus: None,
             anchor: None,

@@ -8,6 +8,10 @@ import TabToolKit
 /// until applied. The applied filter is a snapshot: `visibleRows` is evaluated
 /// by an apply or a `refresh`, never by a cell edit, so rows do not vanish
 /// while they are typed into. The state is per document and is not undoable.
+///
+/// A large file is scanned on a background task: `progress` reports it, the
+/// previous result stays in view until the scan ends, and a new apply, a
+/// refresh or a clear cancels it.
 @MainActor
 final class RowFilterModel: ObservableObject {
     /// The filter bar rows. Never empty.
@@ -18,11 +22,27 @@ final class RowFilterModel: ObservableObject {
     /// Ascending model indexes of the rows that pass `appliedFilter`; `nil`
     /// when no filter is applied.
     @Published private(set) var visibleRows: [Int]?
+    /// The share of rows a background scan has read, from 0 to 1; `nil` when
+    /// no scan runs.
+    @Published private(set) var progress: Double?
+    /// Runs on the main actor when a background scan has published its rows.
+    var didEvaluate: (@MainActor () -> Void)?
+
+    private var evaluation: Task<Void, Never>?
+    /// The filter the running scan evaluates; a refresh re-runs it rather than
+    /// the older applied one.
+    private var pendingFilter: RowFilter?
+    /// Tells progress reports of a cancelled scan from those of the current one.
+    private var generation = 0
 
     /// The columns of the source at the last apply or refresh.
     private var knownColumnIDs: [UUID] = []
 
     nonisolated init() {}
+
+    deinit {
+        evaluation?.cancel()
+    }
 
     var isFiltering: Bool { appliedFilter != nil }
 
@@ -40,6 +60,7 @@ final class RowFilterModel: ObservableObject {
 
     /// Removes the applied filter and resets the draft to one empty row.
     func clear() {
+        cancelEvaluation()
         appliedFilter = nil
         visibleRows = nil
         criteria = [FilterCriterion()]
@@ -81,7 +102,7 @@ final class RowFilterModel: ObservableObject {
         for index in criteria.indices where isMissing(criteria[index]) {
             criteria[index].columnID = nil
         }
-        guard var filter = appliedFilter else { return }
+        guard var filter = pendingFilter ?? appliedFilter else { return }
         filter.criteria.removeAll(where: isMissing)
         evaluate(filter, in: source, decimalMark: decimalMark)
     }
@@ -103,18 +124,71 @@ final class RowFilterModel: ObservableObject {
             filter.criteria = filter.criteria.map(remapped)
             appliedFilter = filter
         }
+        if var filter = pendingFilter {
+            filter.criteria = filter.criteria.map(remapped)
+            pendingFilter = filter
+        }
     }
 
     /// Applies `filter`, or removes the applied filter when no criterion of
     /// it is active, so an empty bar never reports a filtered view.
     private func evaluate(_ filter: RowFilter, in source: some RowSource, decimalMark: String) {
+        cancelEvaluation()
         knownColumnIDs = source.columnIDs
         guard filter.isActive(in: source, decimalMark: decimalMark) else {
             appliedFilter = nil
             visibleRows = nil
             return
         }
+        if let large = source as? LargeCSVSource {
+            evaluateInBackground(filter, in: large, decimalMark: decimalMark)
+            return
+        }
         if filter != appliedFilter { appliedFilter = filter }
         visibleRows = filter.matchingRows(in: source, decimalMark: decimalMark)
+    }
+
+    /// Stops a background scan; the rows shown so far stay.
+    func cancelEvaluation() {
+        evaluation?.cancel()
+        evaluation = nil
+        pendingFilter = nil
+        generation += 1
+        progress = nil
+    }
+
+    /// Scans a large file off the main actor, publishing whole percents.
+    private func evaluateInBackground(_ filter: RowFilter, in source: LargeCSVSource,
+                                      decimalMark: String) {
+        let current = generation
+        let rowCount = max(source.rowCount, 1)
+        progress = 0
+        pendingFilter = filter
+        evaluation = Task.detached(priority: .userInitiated) { [weak self] in
+            var reported = 0
+            let rows = filter.matchingRows(in: source, decimalMark: decimalMark) { scanned in
+                let percent = scanned * 100 / rowCount
+                if percent != reported {
+                    reported = percent
+                    Task { @MainActor in self?.report(percent, generation: current) }
+                }
+                return Task.isCancelled
+            }
+            guard let rows else { return }
+            await MainActor.run {
+                guard let self, !Task.isCancelled, self.generation == current else { return }
+                self.evaluation = nil
+                self.pendingFilter = nil
+                self.progress = nil
+                if filter != self.appliedFilter { self.appliedFilter = filter }
+                self.visibleRows = rows
+                self.didEvaluate?()
+            }
+        }
+    }
+
+    private func report(_ percent: Int, generation reported: Int) {
+        guard generation == reported, progress != nil else { return }
+        progress = Double(percent) / 100
     }
 }

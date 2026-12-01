@@ -6,7 +6,7 @@ use tabtool_core::{CsvConfiguration, Locale};
 use tabtool_document::{Document, LargeStatus};
 use tabtool_i18n::{Language, tr};
 
-use super::progress::{grouped_count, progress_bar, saving_text};
+use super::progress::{filtering_text, grouped_count, progress_bar, saving_text};
 use crate::theme::current;
 use crate::widgets::{ButtonKind, PushButton};
 
@@ -40,12 +40,17 @@ pub fn status_summary(
 }
 
 /// The summary for a loaded document, or `None` without a row source.
+///
+/// A running large-file filter scan replaces the counts with its progress.
 pub fn document_summary(
     document: &Document,
     language: Language,
     locale: &Locale,
 ) -> Option<String> {
     let source = document.row_source()?;
+    if let Some(fraction) = document.filter_progress() {
+        return Some(filtering_text(language, fraction));
+    }
     Some(status_summary(
         language,
         source.row_count(),

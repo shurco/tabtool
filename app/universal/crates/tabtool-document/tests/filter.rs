@@ -470,3 +470,151 @@ fn filter_state_is_not_part_of_an_undo_snapshot() {
     assert!(document.row_filter().is_filtering());
     assert_eq!(document.row_filter().visible_rows, Some(vec![]));
 }
+
+/// Writes `rows` lines `r<row>,v<row % 3>` and opens them large without a
+/// header, indexed.
+fn large_ready(directory: &tempfile::TempDir, rows: usize) -> Document {
+    let path = directory.path().join("big.csv");
+    let text = (0..rows)
+        .map(|row| format!("r{row},v{}", row % 3))
+        .collect::<Vec<_>>()
+        .join("\n");
+    std::fs::write(&path, text).expect("fixture file is written");
+    let configuration = CsvConfiguration {
+        first_row_as_header: false,
+        ..CsvConfiguration::default()
+    };
+    let mut document = Document::new(configuration.clone());
+    document
+        .open_large(&path, Some(configuration), false, 0)
+        .expect("open the fixture large");
+    document.large_state().expect("large state").indexer.wait();
+    document.poll_large_indexing();
+    document
+}
+
+/// Sets the draft to "column `column` equals `value`" on a large document.
+fn set_large_criterion(document: &mut Document, column: usize, value: &str) {
+    let id = document.row_source().expect("source").column_ids()[column];
+    document.row_filter_mut().criteria = vec![criterion(id, FilterOperator::Equals, value, 1)];
+}
+
+/// Polls until the background scan has landed.
+fn finish_filtering(document: &mut Document) {
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    while document.filter_progress().is_some() {
+        assert!(std::time::Instant::now() < deadline, "the scan finishes");
+        std::thread::sleep(std::time::Duration::from_millis(1));
+        document.poll_large_indexing();
+    }
+}
+
+#[test]
+fn a_large_filter_scans_in_the_background_and_lands_on_poll() {
+    let directory = tempfile::tempdir().expect("temporary directory");
+    let mut document = large_ready(&directory, 30);
+    assert!(document.can_filter());
+    select_rows(&mut document, [0, 1, 3]);
+    set_large_criterion(&mut document, 1, "v0");
+
+    document.apply_all_filters();
+    finish_filtering(&mut document);
+
+    let expected: Vec<usize> = (0..30).step_by(3).collect();
+    assert_eq!(document.row_filter().visible_rows, Some(expected));
+    assert!(document.row_filter().is_filtering());
+    assert_eq!(document.selection().rows, BTreeSet::from([0, 3]));
+    assert_eq!(document.filter_progress(), None);
+}
+
+#[test]
+fn a_large_filter_matches_overlay_edits_by_their_edited_text() {
+    let directory = tempfile::tempdir().expect("temporary directory");
+    let mut document = large_ready(&directory, 9);
+    document
+        .set_large_cell("edited", 4, 1)
+        .expect("edit an indexed cell");
+    set_large_criterion(&mut document, 1, "edited");
+
+    document.apply_all_filters();
+    finish_filtering(&mut document);
+
+    assert_eq!(document.row_filter().visible_rows, Some(vec![4]));
+}
+
+#[test]
+fn clearing_a_large_filter_cancels_the_running_scan() {
+    let directory = tempfile::tempdir().expect("temporary directory");
+    let mut document = large_ready(&directory, 50_000);
+    set_large_criterion(&mut document, 1, "v0");
+
+    document.apply_all_filters();
+    document.clear_filter();
+    assert_eq!(document.filter_progress(), None);
+    std::thread::sleep(std::time::Duration::from_millis(20));
+    document.poll_large_indexing();
+
+    assert_eq!(document.row_filter().visible_rows, None);
+    assert!(!document.row_filter().is_filtering());
+}
+
+#[test]
+fn a_new_large_apply_replaces_the_running_scan() {
+    let directory = tempfile::tempdir().expect("temporary directory");
+    let mut document = large_ready(&directory, 50_000);
+    set_large_criterion(&mut document, 1, "v0");
+    document.apply_all_filters();
+
+    set_large_criterion(&mut document, 0, "r7");
+    document.apply_all_filters();
+    finish_filtering(&mut document);
+
+    assert_eq!(document.row_filter().visible_rows, Some(vec![7]));
+}
+
+#[test]
+fn an_inactive_large_apply_clears_the_filter_at_once() {
+    let directory = tempfile::tempdir().expect("temporary directory");
+    let mut document = large_ready(&directory, 9);
+    set_large_criterion(&mut document, 1, "v0");
+    document.apply_all_filters();
+    finish_filtering(&mut document);
+
+    set_large_criterion(&mut document, 1, "");
+    document.apply_all_filters();
+
+    assert_eq!(document.filter_progress(), None);
+    assert_eq!(document.row_filter().visible_rows, None);
+}
+
+#[test]
+fn undoing_a_large_edit_keeps_the_filtered_rows() {
+    let directory = tempfile::tempdir().expect("temporary directory");
+    let mut document = large_ready(&directory, 9);
+    document
+        .set_large_cell("edited", 4, 1)
+        .expect("edit an indexed cell");
+    set_large_criterion(&mut document, 1, "edited");
+    document.apply_all_filters();
+    finish_filtering(&mut document);
+
+    assert!(document.undo());
+
+    assert_eq!(document.filter_progress(), None);
+    assert_eq!(document.row_filter().visible_rows, Some(vec![4]));
+}
+
+#[test]
+fn toggling_the_large_header_rescans_the_filter() {
+    let directory = tempfile::tempdir().expect("temporary directory");
+    let mut document = large_ready(&directory, 9);
+    set_large_criterion(&mut document, 1, "v0");
+    document.apply_all_filters();
+    finish_filtering(&mut document);
+    assert_eq!(document.row_filter().visible_rows, Some(vec![0, 3, 6]));
+
+    document.set_large_header_enabled(true);
+    finish_filtering(&mut document);
+
+    assert_eq!(document.row_filter().visible_rows, Some(vec![2, 5]));
+}

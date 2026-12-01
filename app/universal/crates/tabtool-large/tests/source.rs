@@ -9,7 +9,10 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use support::{TempDirectory, large_csv};
-use tabtool_core::{CsvConfiguration, CsvError, CsvParser, CsvTable, Encoding, RowSource};
+use tabtool_core::{
+    CellFinder, CellPosition, CsvConfiguration, CsvError, CsvParser, CsvTable, Encoding,
+    FilterCriterion, FilterOperator, FindOutcome, RowFilter, RowSource,
+};
 use tabtool_large::{
     CellKey, CellOverlay, LargeCSVSource, LargeFile, LargeFileIndexer, MappedFile,
 };
@@ -601,4 +604,162 @@ fn large_source_is_a_row_source() {
     assert_eq!(view.column_ids(), source.column_ids());
     assert_eq!(view.headers(), None);
     assert_eq!(view.cell(1, 1), "2");
+}
+
+/// Rows per scan chunk in `tabtool_core`'s parallel scan.
+const SCAN_CHUNK_ROWS: usize = 16_384;
+
+fn contains_filter(source: &LargeCSVSource, column: usize, value: &str) -> RowFilter {
+    RowFilter {
+        criteria: vec![FilterCriterion {
+            id: 1,
+            is_enabled: true,
+            column_id: Some(source.column_ids()[column]),
+            op: FilterOperator::Contains,
+            value: value.to_owned(),
+        }],
+    }
+}
+
+#[test]
+fn filter_matches_rows_across_blocks() {
+    let directory = TempDirectory::new();
+    let text = (0..10_000)
+        .map(|row| format!("r{row},{}", if row % 1_000 == 7 { "hit" } else { "miss" }))
+        .collect::<Vec<_>>()
+        .join("\n");
+    let source = text_source(&directory, &text, &configuration());
+
+    let rows = contains_filter(&source, 1, "HIT").matching_rows(&source, ".");
+
+    assert_eq!(rows, (0..10).map(|row| row * 1_000 + 7).collect::<Vec<_>>());
+}
+
+#[test]
+fn filter_sees_overlay_edits() {
+    let directory = TempDirectory::new();
+    let source = text_source(&directory, "a,x\nb,y\nc,x\n", &configuration());
+    source.set_cell("y", 0, 1).expect("edit");
+    source.set_cell("found", 2, 0).expect("edit");
+
+    assert_eq!(
+        contains_filter(&source, 1, "x").matching_rows(&source, "."),
+        vec![2]
+    );
+    assert_eq!(
+        contains_filter(&source, 0, "found").matching_rows(&source, "."),
+        vec![2]
+    );
+}
+
+#[test]
+fn filter_stops_when_asked() {
+    let directory = TempDirectory::new();
+    let width = std::thread::available_parallelism().map_or(1, std::num::NonZero::get);
+    let total = SCAN_CHUNK_ROWS * width + 10;
+    let text = (0..total)
+        .map(|row| format!("r{row}"))
+        .collect::<Vec<_>>()
+        .join("\n");
+    let source = text_source(&directory, &text, &configuration());
+    let filter = contains_filter(&source, 0, "r");
+
+    let mut reports = Vec::new();
+    let stopped = filter.matching_rows_until(&source, ".", |scanned| {
+        reports.push(scanned);
+        scanned > 0
+    });
+    assert_eq!(stopped, None);
+    assert_eq!(reports, vec![0, total - 10]);
+
+    let mut final_report = 0;
+    let all = filter.matching_rows_until(&source, ".", |scanned| {
+        final_report = scanned;
+        false
+    });
+    assert_eq!(all, Some((0..total).collect()));
+    assert_eq!(final_report, total);
+}
+
+#[test]
+fn block_reads_match_cell_reads() {
+    let directory = TempDirectory::new();
+    let source = text_source(&directory, "a,b,c\nd\n\"e\nf\",g\n", &configuration());
+    source.set_cell("X", 1, 2).expect("edit");
+    let rows = [2, 0, 1, 9];
+
+    let expected: Vec<Vec<String>> = rows
+        .iter()
+        .map(|&row| (0..3).map(|column| source.cell(row, column)).collect())
+        .collect();
+
+    assert_eq!(source.cells_of_rows(&rows), expected);
+    let (hits, misses) = source.cache_stats();
+    assert_eq!(source.cells_of_rows(&rows), expected);
+    assert_eq!(
+        source.cache_stats(),
+        (hits, misses),
+        "block reads skip the cache"
+    );
+}
+
+#[test]
+fn block_reads_follow_the_header_row() {
+    let directory = TempDirectory::new();
+    let source = text_source(&directory, "h1,h2\na,b\nc,d\n", &configuration());
+    source.set_header_enabled(true);
+
+    assert_eq!(
+        source.cells_of_rows(&[1, 0, 2]),
+        vec![
+            vec!["c".to_owned(), "d".to_owned()],
+            vec!["a".to_owned(), "b".to_owned()],
+            vec![String::new(), String::new()],
+        ]
+    );
+}
+
+#[test]
+fn finds_across_chunks_in_a_large_file() {
+    let directory = TempDirectory::new();
+    let rows = SCAN_CHUNK_ROWS * 3;
+    let text = (0..rows)
+        .map(|row| format!("r{row},{}", if row == rows - 5 { "needle" } else { "hay" }))
+        .collect::<Vec<_>>()
+        .join("\n");
+    let path = directory.file("t.csv", text.as_bytes());
+    let file = Arc::new(MappedFile::open(&path).expect("file opens"));
+    let indexer = make_indexer(Arc::clone(&file), &configuration(), 1 << 20);
+    indexer.start(|_| {});
+    indexer.wait();
+    let source = source_with(
+        file,
+        &configuration(),
+        indexer,
+        CellOverlay::new(),
+        Vec::new(),
+    );
+    let find = |query: &str, forward: bool| {
+        CellFinder::find(query, &source, None, None, forward, |_| false)
+    };
+
+    assert_eq!(
+        find("NEEDLE", true),
+        FindOutcome::Found(CellPosition {
+            row: rows - 5,
+            column: 1
+        })
+    );
+    source.set_cell("needle", 2, 0).expect("edit");
+    assert_eq!(
+        find("needle", true),
+        FindOutcome::Found(CellPosition { row: 2, column: 0 })
+    );
+    assert_eq!(
+        find("needle", false),
+        FindOutcome::Found(CellPosition {
+            row: rows - 5,
+            column: 1
+        })
+    );
 }

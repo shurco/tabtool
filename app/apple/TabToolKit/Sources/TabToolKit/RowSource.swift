@@ -14,6 +14,18 @@ public protocol RowSource: Sendable {
 
     /// Returns the cell text, or an empty string for any invalid index.
     func cell(row: Int, column: Int) -> String
+
+    /// The cells of each of `rows`, `columnCount` per row; an invalid row
+    /// gives empty cells. A source that decodes in blocks reads each block
+    /// once here, so a scan over many rows should use it.
+    func cells(ofRows rows: [Int]) -> [[String]]
+}
+
+extension RowSource {
+    public func cells(ofRows rows: [Int]) -> [[String]] {
+        let columns = columnCount
+        return rows.map { row in (0..<columns).map { cell(row: row, column: $0) } }
+    }
 }
 
 extension CSVTable: RowSource {
