@@ -26,8 +26,8 @@ export const features: Feature[] = [
 	{
 		index: '02',
 		title: 'Editing without a spreadsheet',
-		body: 'Edit cells, add and delete rows and columns, rename headers, and drag rows or columns into order. Copy and paste ranges as TSV. Undo covers cells, structure, paste, and format changes.',
-		tags: ['Undo/redo', 'Drag & drop', 'TSV clipboard']
+		body: 'Edit cells, add and delete rows and columns, rename headers, and drag rows or columns into order. Copy and paste ranges as TSV. Undo covers cells, structure, paste, and format changes. A cell that holds one web address opens in your browser with ⌘-click, Ctrl-click, or a long press.',
+		tags: ['Undo/redo', 'Drag & drop', 'TSV clipboard', 'Web links']
 	},
 	{
 		index: '03',
@@ -147,7 +147,7 @@ export const faqs = [
 	},
 	{
 		q: 'Where can I download it?',
-		a: 'macOS 14+ and iOS 17+: the App Store, where one listing covers the Mac, iPhone, and iPad. Windows, Linux, and Android: the Releases page of the GitHub repository, as a zip, a tar.gz, or an APK. You can also build any of them from the source.'
+		a: 'macOS 14+ and iOS 17+: the App Store, where one listing covers the Mac, iPhone, and iPad. The Mac app is also a notarized DMG on the Releases page of the GitHub repository and installs with Homebrew: brew install --cask shurco/tap/tabtool. Windows, Linux, and Android: the same Releases page, as a zip, a tar.gz, or an APK. You can also build any of them from the source.'
 	},
 	{
 		q: 'How large a file can it open?',

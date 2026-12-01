@@ -18,9 +18,10 @@
 </ul>
 
 <p class="roadmap__footnote">
-	macOS and iOS install from the App Store. Windows, Linux, and Android builds are attached to each
-	release on <a href={site.releases} rel="noopener">GitHub Releases</a>, with a SHA256SUMS file to
-	verify the download. Release notes live there too.
+	macOS and iOS install from the App Store. The macOS DMG and the Windows, Linux, and Android builds
+	are attached to each release on <a href={site.releases} rel="noopener">GitHub Releases</a>, with a
+	SHA256SUMS file to verify the download. On macOS, Homebrew installs the same DMG with
+	<code class="mono">brew install --cask shurco/tap/tabtool</code>. Release notes live on GitHub too.
 </p>
 
 <style>
