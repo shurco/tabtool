@@ -37,6 +37,11 @@ struct GridPresenter {
         modelRow(forDisplayRow: row).map { table.cell(row: $0, column: column) } ?? ""
     }
 
+    /// The web address the cell holds, or `nil` for any other text.
+    func link(row: Int, column: Int) -> URL? {
+        CellLink.url(in: cell(row: row, column: column))
+    }
+
     func alignment(row: Int, column: Int) -> NSTextAlignment {
         CSVNumber.isNumeric(cell(row: row, column: column),
                             decimalMark: configuration.decimalMark) ? .right : .left

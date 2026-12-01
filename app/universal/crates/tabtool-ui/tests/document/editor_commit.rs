@@ -195,3 +195,33 @@ fn chrome_actions_do_not_lose_the_editor_when_it_is_unchanged() {
     assert_eq!(cell(&fixture, 0, 0), "a");
     assert_eq!(cell(&fixture, 1, 0), "");
 }
+
+#[test]
+fn command_click_on_a_link_asks_the_window_to_open_it() {
+    let bytes = b"a,https://example.com\n";
+    let storage = MemoryStorage::new(bytes);
+    let mut fixture = Fixture::new(
+        loaded(&storage, CsvConfiguration::default()),
+        MemoryStorage::new(bytes),
+        Default::default(),
+    );
+    fixture.run();
+    let revision = fixture.with_document(|document| document.revision());
+
+    fixture
+        .get_by_label("https://example.com")
+        .click_modifiers(egui::Modifiers::COMMAND);
+    fixture.run();
+
+    assert_eq!(
+        fixture.take_actions(),
+        [tabtool_ui::document::DocumentAction::OpenLink(
+            "https://example.com".to_owned()
+        )]
+    );
+    assert_eq!(
+        fixture.with_document(|document| document.revision()),
+        revision,
+        "opening a link must not change the document"
+    );
+}

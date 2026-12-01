@@ -184,19 +184,33 @@ pub fn row_menu(options: &GridMenuOptions, selection: &GridSelection) -> Vec<Men
     ]
 }
 
-/// The menu for a cell right-click.
+/// The menu for a cell right-click. A `link` in the clicked cell adds Open
+/// Link at the top.
 pub fn cell_menu(
     options: &GridMenuOptions,
     selection: &GridSelection,
     row_count: usize,
     column_count: usize,
+    link: Option<&str>,
 ) -> Vec<MenuEntry> {
     let can_copy = selection.rows.iter().any(|row| *row < row_count)
         || selection
             .columns
             .iter()
             .any(|column| *column < column_count);
-    vec![
+    let open = link.into_iter().flat_map(|url| {
+        [
+            MenuEntry::item(
+                "Open Link",
+                run(GridAction::OpenLink {
+                    url: url.to_owned(),
+                }),
+                true,
+            ),
+            MenuEntry::separator(),
+        ]
+    });
+    open.chain([
         MenuEntry::item("Copy", run(GridAction::Copy), can_copy),
         MenuEntry::item(
             "Paste",
@@ -209,7 +223,8 @@ pub fn cell_menu(
             run(GridAction::SelectAll),
             row_count > 0 && !options.large,
         ),
-    ]
+    ])
+    .collect()
 }
 
 /// The selection a right-click acts on.

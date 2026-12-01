@@ -85,6 +85,8 @@ pub fn apply_action(
             };
             document.paste_tsv(&text, decimal_separator);
         }
+        // The owner opens links before dispatch; the document never changes.
+        GridAction::OpenLink { .. } => {}
         GridAction::SelectAll => {
             if !document.can_select_all() {
                 // Deliberate difference: a large file has no compact way to

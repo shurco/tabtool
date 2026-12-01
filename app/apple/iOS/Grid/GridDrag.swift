@@ -22,9 +22,10 @@ extension GridController: UICollectionViewDelegate, UICollectionViewDragDelegate
         if kind == GridLayout.columnHeader, let column = column(at: content, in: collectionView) {
             selectColumn(column)
         }
+        let link = indexPaths.first.flatMap { presenter?.link(row: $0.section, column: $0.item) }
         return UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { [weak self] _ in
             guard let self else { return UIMenu() }
-            return kind == GridLayout.columnHeader ? self.headerMenu() : self.cellMenu()
+            return kind == GridLayout.columnHeader ? self.headerMenu() : self.cellMenu(link: link)
         }
     }
 

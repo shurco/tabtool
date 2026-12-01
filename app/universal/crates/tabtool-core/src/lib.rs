@@ -15,6 +15,7 @@ mod filter;
 mod finder;
 mod json_writer;
 mod line_ending;
+mod link;
 mod needle;
 mod number;
 mod parallel_scan;
@@ -39,6 +40,7 @@ pub use export::{ExportFormat, ExportInput, export_data, export_preflight_issue}
 pub use filter::{FilterCriterion, FilterOperator, RowFilter};
 pub use finder::{CellFinder, CellPosition, FindOutcome};
 pub use line_ending::{LineEnding, Terminator};
+pub use link::cell_link;
 pub use number::{is_numeric, localized};
 pub use parser::CsvParser;
 pub use reorder::{is_permutation, shifted};

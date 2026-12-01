@@ -4,7 +4,8 @@ mod headers;
 
 use egui::{Context, Event, Id, Modifiers, PointerButton, Rect, Role, Sense, Ui, WidgetInfo, pos2};
 
-use super::context::{self, cell_menu, row_menu};
+use super::GridAction;
+use super::context::{self, MenuCommand, cell_menu, row_menu};
 use super::drag::row_slot_at;
 use super::geometry::{GridGeometry, HEADER_HEIGHT};
 use super::interaction::{ContextTap, Interaction};
@@ -63,9 +64,21 @@ pub(crate) fn interact_cells(
         let long_touch = options.touch
             && response.long_touched()
             && GridTouch::new().long_press(GridElement::Cell) == TouchGesture::ContextMenu;
+        let link = tabtool_core::cell_link(&cell.text);
         if response.clicked() && !long_touch {
-            interaction.cell((cell.row, cell.column, click_modifiers(ui.ctx())));
-            response.request_focus();
+            let modifiers = click_modifiers(ui.ctx());
+            // Command-click (Ctrl-click off macOS) on a link opens it instead
+            // of toggling the row; other cells keep Command-click selection.
+            if let Some(url) = link.filter(|_| {
+                !options.touch && modifiers.command && !modifiers.shift && !modifiers.alt
+            }) {
+                interaction.menu(MenuCommand::Run(GridAction::OpenLink {
+                    url: url.to_owned(),
+                }));
+            } else {
+                interaction.cell((cell.row, cell.column, modifiers));
+                response.request_focus();
+            }
         }
         if response.secondary_clicked() || long_touch {
             interaction.context(ContextTap {
@@ -87,6 +100,7 @@ pub(crate) fn interact_cells(
                 &selection,
                 geometry.row_count,
                 geometry.column_count(),
+                link,
             );
             if let Some(command) = context::show(&response, &entries, options.language, long_touch)
             {
