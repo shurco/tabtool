@@ -31,7 +31,7 @@
 	}
 
 	.stat__value {
-		font-family: var(--serif);
+		font-weight: 600;
 		font-size: clamp(1.9rem, 3.4vw, 2.9rem);
 		line-height: 1;
 		letter-spacing: -0.02em;

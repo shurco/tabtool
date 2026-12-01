@@ -190,7 +190,7 @@
 	}
 
 	.h3 {
-		font-family: var(--serif);
+		font-weight: 600;
 		font-size: clamp(1.7rem, 3vw, 2.2rem);
 		line-height: 1.1;
 	}
@@ -212,7 +212,7 @@
 	}
 
 	.option__name {
-		font-family: var(--serif);
+		font-weight: 600;
 		font-size: clamp(1.4rem, 2.4vw, 1.8rem);
 		line-height: 1.15;
 		color: var(--ink);
