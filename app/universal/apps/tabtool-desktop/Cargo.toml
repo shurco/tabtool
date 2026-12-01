@@ -17,6 +17,10 @@ tabtool-platform = { path = "../../crates/tabtool-platform" }
 tabtool-settings = { path = "../../crates/tabtool-settings" }
 tabtool-ui = { path = "../../crates/tabtool-ui", default-features = false }
 
+[target.'cfg(target_os = "linux")'.dependencies]
+# Only for `EventLoopBuilderExtX11`; the version must match eframe's winit.
+winit = { version = "0.30", default-features = false, features = ["x11"] }
+
 [dev-dependencies]
 # The kittest harness is a test-only feature of `tabtool-ui`.
 tabtool-ui = { path = "../../crates/tabtool-ui", features = ["test-support"] }
