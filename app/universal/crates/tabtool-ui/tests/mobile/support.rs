@@ -272,6 +272,9 @@ impl EditorFixture {
                 response.large = shown.large;
             }
             response.show_format_bar |= shown.show_format_bar;
+            if shown.open_link.is_some() {
+                response.open_link = shown.open_link;
+            }
         });
 
         Self {

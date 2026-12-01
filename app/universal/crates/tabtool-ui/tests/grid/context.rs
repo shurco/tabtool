@@ -126,7 +126,7 @@ fn the_row_menu_adds_and_deletes_rows() {
 
 #[test]
 fn the_cell_menu_has_copy_paste_and_select_all() {
-    let entries = cell_menu(&default_options(), &Default::default(), 2, 1);
+    let entries = cell_menu(&default_options(), &Default::default(), 2, 1, None);
     assert_eq!(labels(&entries), ["Copy", "Paste", "", "Select All"]);
     assert!(!enabled(&entries, "Copy"));
     assert!(enabled(&entries, "Paste"));
@@ -139,7 +139,7 @@ fn select_all_is_disabled_for_a_large_document() {
         large: true,
         ..GridMenuOptions::default()
     };
-    let menu = cell_menu(&options, &Default::default(), 100, 3);
+    let menu = cell_menu(&options, &Default::default(), 100, 3, None);
 
     assert!(!enabled(&menu, "Select All"));
 }
@@ -166,7 +166,7 @@ fn structural_items_disable_together() {
     let row = row_menu(&options, &selection);
     assert!(!enabled(&row, "Add Row Above"));
     assert!(!enabled(&row, "Delete Row(s)"));
-    let cell = cell_menu(&options, &Default::default(), 2, 2);
+    let cell = cell_menu(&options, &Default::default(), 2, 2, None);
     assert!(!enabled(&cell, "Paste"));
 }
 
