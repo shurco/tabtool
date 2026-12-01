@@ -9,7 +9,7 @@ export const site = {
 	github: 'https://github.com/shurco/tabtool',
 	releases: 'https://github.com/shurco/tabtool/releases',
 	// Keep in step with universal.name in app/version.json: asset names carry the version.
-	releaseVersion: '1.0.1',
+	releaseVersion: '1.0.2',
 	appStore: {
 		ios: 'https://apps.apple.com/app/tabtool-csv-editor/id6827919069',
 		mac: 'https://apps.apple.com/app/tabtool-csv-editor/id6827919069?platform=mac',
