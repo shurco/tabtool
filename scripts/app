@@ -30,6 +30,8 @@ Usage:
   scripts/app build [macos|ios] [--bump-version[=KIND]] [--upload]
   scripts/app test ios
   scripts/app archive [macos] [--bump-version[=KIND]]
+  scripts/app dmg [--bump-version[=KIND]]
+  scripts/app release [--bump-version[=KIND]]
   scripts/app clean
   scripts/app version [macos|ios]
   scripts/app version bump [macos|ios] [KIND]
@@ -41,6 +43,15 @@ tests stay on ./scripts/test.
 
 --upload (build only) makes a signed Release archive and sends it to App Store Connect.
 It needs APPLE_TEAM_ID (environment or .env in the repo root) and a signed-in Xcode account.
+
+dmg makes a Developer ID signed, notarized, and stapled DMG of the Mac app in
+app/apple/build. It needs APPLE_TEAM_ID, a Developer ID Application certificate
+in the keychain, and APPLE_NOTARY_PROFILE: the name of a notarytool keychain
+profile (xcrun notarytool store-credentials).
+
+release runs dmg, waits for the release.yml run of tag v<macos.name>, uploads
+the DMG to that GitHub Release, adds it to SHA256SUMS, and pushes the cask to
+shurco/homebrew-tap. It needs gh signed in with push access to both repos.
 EOF
 }
 
@@ -152,15 +163,16 @@ archive_app() {
   print_answer "Archive: ${build_dir}/TabTool.xcarchive" green
 }
 
-# Signed Release archive of one platform, exported straight to App Store Connect.
-upload_app() {
+# Signed Release archive of one platform. Sets archive_path.
+archive_path=""
+signed_archive() {
   local platform="$1"
   local scheme="TabTool" destination="generic/platform=macOS"
   if [ "${platform}" = "ios" ]; then
     scheme="TabToolIOS"
     destination="generic/platform=iOS"
   fi
-  local archive_path="${build_dir}/${scheme}.xcarchive"
+  archive_path="${build_dir}/${scheme}.xcarchive"
   load_version "${platform}"
   generate_project
   xcodebuild \
@@ -176,12 +188,116 @@ upload_app() {
     CODE_SIGN_IDENTITY="Apple Development" \
     ${version_settings[@]+"${version_settings[@]}"} \
     archive
+}
+
+# Signed Release archive of one platform, exported straight to App Store Connect.
+upload_app() {
+  local platform="$1"
+  signed_archive "${platform}"
   xcodebuild -exportArchive \
     -archivePath "${archive_path}" \
     -exportPath "${build_dir}/export-${platform}" \
     -exportOptionsPlist "$(upload_plist)" \
     -allowProvisioningUpdates
   print_answer "Uploaded to App Store Connect (processing takes a few minutes)" green
+}
+
+# Developer ID export of the Mac app, for downloads outside the App Store.
+developer_id_plist() {
+  local plist="${build_dir}/DeveloperIDExportOptions.plist"
+  cat >"${plist}" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>method</key><string>developer-id</string>
+  <key>teamID</key><string>${APPLE_TEAM_ID}</string>
+  <key>signingStyle</key><string>automatic</string>
+</dict>
+</plist>
+PLIST
+  printf '%s\n' "${plist}"
+}
+
+# Developer ID signed DMG of the Mac app with an Applications link, notarized
+# and stapled. The sandbox entitlements are the same as in the App Store build.
+dmg_app() {
+  local export_path="${build_dir}/export-developer-id"
+  local staging="${build_dir}/dmg"
+  signed_archive macos
+  rm -rf "${export_path}" "${staging}"
+  xcodebuild -exportArchive \
+    -archivePath "${archive_path}" \
+    -exportPath "${export_path}" \
+    -exportOptionsPlist "$(developer_id_plist)" \
+    -allowProvisioningUpdates
+  local dmg="${build_dir}/tabtool-${APP_VERSION_NAME}-macos.dmg"
+  mkdir -p "${staging}"
+  cp -R "${export_path}/TabTool.app" "${staging}/"
+  ln -s /Applications "${staging}/Applications"
+  rm -f "${dmg}"
+  hdiutil create -volname TabTool -srcfolder "${staging}" -fs HFS+ -format UDZO "${dmg}"
+  rm -rf "${staging}"
+  # The DMG is signed with the same Developer ID identity the export picked.
+  local identity
+  identity="$(codesign --display --verbose=2 "${export_path}/TabTool.app" 2>&1 | sed -n 's/^Authority=\(Developer ID Application: .*\)$/\1/p')"
+  codesign --sign "${identity}" --timestamp "${dmg}"
+  # Notarizing the DMG also notarizes the app inside; the app finds its ticket online.
+  xcrun notarytool submit "${dmg}" --keychain-profile "${APPLE_NOTARY_PROFILE}" --wait
+  xcrun stapler staple "${dmg}"
+  spctl --assess --type open --context context:primary-signature --verbose "${dmg}"
+  print_answer "DMG: ${dmg}" green
+}
+
+# Adds the DMG to the GitHub Release of its version and to the Homebrew tap.
+release_app() {
+  local repo="shurco/tabtool"
+  # The tag is v<universal.name> (release.yml); a different macos.name would
+  # point the DMG at another, possibly older, Release and overwrite its DMG.
+  local names
+  names="$(python3 -c 'import json, sys; v = json.load(open(sys.argv[1])); print(v["macos"]["name"], v["universal"]["name"])' "${root}/app/version.json")"
+  if [ "${names% *}" != "${names#* }" ]; then
+    print_answer "macos.name and universal.name differ in app/version.json (${names}); make them equal first" red
+    exit 1
+  fi
+  dmg_app
+  local tag="v${APP_VERSION_NAME}"
+  local name="tabtool-${APP_VERSION_NAME}-macos.dmg"
+  # The tag run creates the Release; wait for it while it is still running.
+  local run
+  run="$(gh run list --repo "${repo}" --workflow release.yml --branch "${tag}" --limit 1 \
+    --json databaseId --jq '.[0].databaseId // empty')"
+  if [ -n "${run}" ]; then
+    gh run watch "${run}" --repo "${repo}" --exit-status
+  fi
+  if ! gh release view "${tag}" --repo "${repo}" >/dev/null; then
+    print_answer "No GitHub Release ${tag}: push the tag and let release.yml publish it" red
+    exit 1
+  fi
+  gh release upload "${tag}" "${build_dir}/${name}" --repo "${repo}" --clobber
+
+  local sums="${build_dir}/release-sums"
+  rm -rf "${sums}"
+  gh release download "${tag}" --repo "${repo}" --pattern SHA256SUMS --dir "${sums}"
+  {
+    grep -v "  ${name}\$" "${sums}/SHA256SUMS" || true
+    (cd "${build_dir}" && shasum -a 256 "${name}")
+  } >"${sums}/SHA256SUMS.new"
+  mv "${sums}/SHA256SUMS.new" "${sums}/SHA256SUMS"
+  gh release upload "${tag}" "${sums}/SHA256SUMS" --repo "${repo}" --clobber
+
+  local tap="${build_dir}/homebrew-tap"
+  rm -rf "${tap}"
+  gh repo clone shurco/homebrew-tap "${tap}" -- --depth 1
+  "${here}/brew-cask" "${tap}"
+  git -C "${tap}" add Casks/tabtool.rb
+  if git -C "${tap}" diff --cached --quiet; then
+    print_answer "Cask already up to date" grey
+  else
+    git -C "${tap}" commit --quiet -m "tabtool ${APP_VERSION_NAME}"
+    git -C "${tap}" push --quiet
+  fi
+  print_answer "Released ${name} to ${tag} and shurco/homebrew-tap" green
 }
 
 clean_build() {
@@ -322,6 +438,32 @@ case "${command}" in
       fi
     fi
     load_version "${platform}"
+    ;;
+
+  dmg | release)
+    if [ "${#positional[@]}" -ne 1 ] || [ "${upload}" = true ]; then
+      print_answer "${command} takes no platform and no --upload" red
+      exit 1
+    fi
+    if [ "${command}" = "release" ] && ! command_exists gh; then
+      print_answer "gh not found — brew install gh" red
+      exit 1
+    fi
+    for name in APPLE_TEAM_ID APPLE_NOTARY_PROFILE; do
+      if [ -z "${!name:-}" ]; then
+        print_answer "${command} needs ${name} in the environment or .env" red
+        exit 1
+      fi
+    done
+    require_tools
+    if [ -n "${bump_kind}" ]; then
+      bump_version macos "${bump_kind}"
+    fi
+    if [ "${command}" = "release" ]; then
+      release_app
+    else
+      dmg_app
+    fi
     ;;
 
   run | build | archive | test)
