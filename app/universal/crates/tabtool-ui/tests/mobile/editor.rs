@@ -542,3 +542,67 @@ fn a_mobile_focus_is_recorded_for_the_second_tap() {
         "the first tap focuses the tapped cell so the second tap edits it"
     );
 }
+
+#[test]
+fn open_link_from_a_long_press_reaches_the_response() {
+    let configuration = support::header_configuration();
+    let mut document = tabtool_document::Document::new(configuration.clone());
+    document
+        .load_from_bytes(
+            b"Name,Site\nAlice,https://example.com\n",
+            None,
+            Some(configuration),
+            false,
+        )
+        .expect("the fixture parses");
+    let mut fixture = EditorFixture::phone(document);
+    fixture.run();
+    let pos = fixture
+        .get_by_role_and_label(Role::Cell, "https://example.com")
+        .rect()
+        .center();
+
+    fixture.event(egui::Event::Touch {
+        device_id: egui::TouchDeviceId(0),
+        id: egui::TouchId(0),
+        phase: egui::TouchPhase::Start,
+        pos,
+        force: Some(1.0),
+    });
+    fixture.event(egui::Event::PointerMoved(pos));
+    fixture.event(egui::Event::PointerButton {
+        pos,
+        button: egui::PointerButton::Primary,
+        pressed: true,
+        modifiers: egui::Modifiers::default(),
+    });
+    fixture.run();
+    fixture.run_steps(5);
+    fixture.event(egui::Event::PointerButton {
+        pos,
+        button: egui::PointerButton::Primary,
+        pressed: false,
+        modifiers: egui::Modifiers::default(),
+    });
+    fixture.event(egui::Event::Touch {
+        device_id: egui::TouchDeviceId(0),
+        id: egui::TouchId(0),
+        phase: egui::TouchPhase::End,
+        pos,
+        force: None,
+    });
+    fixture.run();
+    fixture.take_response();
+
+    fixture.click("Open Link");
+
+    assert_eq!(
+        fixture.take_response().open_link.as_deref(),
+        Some("https://example.com")
+    );
+    assert_eq!(
+        fixture.input.request(),
+        None,
+        "opening a link must not edit"
+    );
+}

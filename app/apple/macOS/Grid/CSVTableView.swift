@@ -64,6 +64,13 @@ final class CSVTableView: NSTableView {
         if clickedColumn >= 0 {
             lastClickedColumn = clickedColumn
         }
+        // Command-click on a link cell opens the link instead of toggling the
+        // row in the selection; any other cell keeps Command-click selection.
+        if event.modifierFlags.intersection([.command, .shift, .option, .control]) == .command,
+           let coordinator, let url = coordinator.link(row: clickedRow, column: clickedColumn) {
+            coordinator.openLink(url)
+            return
+        }
         super.mouseDown(with: event)
 
         // The text field becomes editable only through the field editor, so a
@@ -78,17 +85,19 @@ final class CSVTableView: NSTableView {
     }
 
     /// The context menu for `row`, selecting the row first unless it is already
-    /// part of the selection. A negative row has no menu.
-    func contextMenu(forRow row: Int) -> NSMenu? {
+    /// part of the selection. A negative row has no menu. A link in the cell at
+    /// `column` adds Open Link.
+    func contextMenu(forRow row: Int, column: Int = -1) -> NSMenu? {
         guard row >= 0 else { return nil }
         if !selectedRowIndexes.contains(row) {
             selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false)
         }
-        return coordinator?.rowMenu()
+        return coordinator?.rowMenu(link: coordinator?.link(row: row, column: column))
     }
 
     override func menu(for event: NSEvent) -> NSMenu? {
-        contextMenu(forRow: row(at: convert(event.locationInWindow, from: nil)))
+        let point = convert(event.locationInWindow, from: nil)
+        return contextMenu(forRow: row(at: point), column: column(at: point))
     }
 
     override func keyDown(with event: NSEvent) {

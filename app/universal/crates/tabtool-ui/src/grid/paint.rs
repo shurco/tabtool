@@ -24,6 +24,8 @@ pub(crate) struct VisibleCell {
     pub text: String,
     /// Whether the text is numeric and right-aligned.
     pub right_aligned: bool,
+    /// Whether the text is a web link, drawn in the link color.
+    pub is_link: bool,
 }
 
 /// The cells whose frames touch the viewport plus overscan.
@@ -56,6 +58,7 @@ impl VisibleCells {
                     column,
                     rect: geometry.cell_rect(row, column),
                     right_aligned: CellAlignment::of(&text, decimal_mark) == CellAlignment::Right,
+                    is_link: tabtool_core::cell_link(&text).is_some(),
                     text,
                 });
             }
@@ -175,12 +178,21 @@ pub(crate) fn paint_data(
                 Align2::LEFT_CENTER,
             )
         };
+        // A selected row is filled with the accent in the dark theme, so a
+        // link there keeps the label color.
+        let selected = state.selection.rows.contains(&cell.row)
+            || state.selection.columns.contains(&cell.column);
+        let color = if cell.is_link && !selected {
+            theme.colors.accent
+        } else {
+            theme.colors.label
+        };
         painter.with_clip_rect(rect.intersect(data)).text(
             position,
             align,
             &cell.text,
             text_font.clone(),
-            theme.colors.label,
+            color,
         );
     }
 

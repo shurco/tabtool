@@ -48,13 +48,14 @@ final class GridDataCell: UICollectionViewCell {
     required init?(coder: NSCoder) { nil }
 
     func configure(text: String, alignment: NSTextAlignment, row: Int,
-                   alternating: Bool, rowHeight: CGFloat, highlight: GridCellHighlight) {
+                   alternating: Bool, rowHeight: CGFloat, highlight: GridCellHighlight,
+                   isLink: Bool = false) {
         label.text = text
         label.textAlignment = alignment
         label.adjustsFontForContentSizeCategory = true
         label.font = UIFontMetrics(forTextStyle: .body)
             .scaledFont(for: .systemFont(ofSize: 15), maximumPointSize: rowHeight - 8)
-        label.textColor = .label
+        label.textColor = isLink ? .link : .label
         bottomBorder.isHidden = alternating
         contentView.layer.cornerRadius = 0
         contentView.layer.borderWidth = 0

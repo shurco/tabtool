@@ -33,6 +33,8 @@ pub struct MobileEditorResponse {
     pub large: Option<LargeUiAction>,
     /// The needs-attention banner asked for the format controls.
     pub show_format_bar: bool,
+    /// A cell's web link to open in the platform browser.
+    pub open_link: Option<String>,
 }
 
 /// The touch document editor.
@@ -125,7 +127,14 @@ impl MobileEditor<'_> {
             self.show_actions(ui, &actions, &options);
         }
 
-        let (grid_actions, request) = self.show_grid(ui, &options);
+        let (mut grid_actions, request) = self.show_grid(ui, &options);
+        grid_actions.retain(|action| match action {
+            GridAction::OpenLink { url } => {
+                response.open_link = Some(url.clone());
+                false
+            }
+            _ => true,
+        });
         let mut work = PendingWork {
             actions: grid_actions,
             ..PendingWork::default()
