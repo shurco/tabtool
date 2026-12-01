@@ -85,7 +85,7 @@
 	.foot__claim {
 		margin-top: 14px;
 		max-width: 34ch;
-		font-family: var(--serif);
+		font-weight: 500;
 		font-size: clamp(1.4rem, 2.4vw, 1.9rem);
 		line-height: 1.15;
 		letter-spacing: -0.01em;
@@ -129,7 +129,7 @@
 	}
 
 	.foot__word {
-		font-family: var(--serif);
+		font-weight: 600;
 		font-size: clamp(4rem, 17vw, 15rem);
 		line-height: 0.8;
 		letter-spacing: -0.03em;

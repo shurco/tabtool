@@ -1,6 +1,7 @@
 //! Rendering a document window: menu bar, chrome, alerts and banners.
 
 use egui::{Ui, ViewportCommand, ViewportId};
+use tabtool_platform::{DesktopPlatform, OpenUrl};
 use tabtool_ui::document::{
     DocumentAction, DocumentView, LargeUiAction, alert_message, sync_selection_to_grid,
 };
@@ -93,6 +94,7 @@ impl crate::documents::WindowState {
                         self.app_actions.push(MenuAction::ToggleFormatBar);
                     }
                 }
+                DocumentAction::OpenLink(url) => DesktopPlatform.open(&url),
                 DocumentAction::Large(LargeUiAction::CancelSave) => self.cancel_save(),
                 DocumentAction::Large(LargeUiAction::ReloadStale) => {
                     if let Err(error) = self.document.reload_large(&*self.file_ops.storage) {

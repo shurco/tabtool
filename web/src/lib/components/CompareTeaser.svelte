@@ -38,7 +38,7 @@
 	}
 
 	.compare__name {
-		font-family: var(--serif);
+		font-weight: 600;
 		font-size: clamp(1.3rem, 2vw, 1.6rem);
 		letter-spacing: -0.01em;
 	}

@@ -134,6 +134,11 @@ pub enum GridAction {
     Paste,
     /// Select every row.
     SelectAll,
+    /// Open a cell's web link; the owner hands it to the platform browser.
+    OpenLink {
+        /// The `http` or `https` address.
+        url: String,
+    },
 }
 
 /// The virtualized grid widget.

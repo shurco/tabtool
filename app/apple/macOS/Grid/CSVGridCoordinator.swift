@@ -45,6 +45,9 @@ final class CSVGridCoordinator: NSObject, NSTableViewDataSource, NSTableViewDele
     /// The window whose close and resign-key notifications are observed.
     private weak var observedWindow: NSWindow?
 
+    /// Opens a cell's link; tests replace it to observe the call.
+    var openLink: (URL) -> Void = { NSWorkspace.shared.open($0) }
+
     private static let columnIdentifierPrefix = "column-"
 
     var headerView: CSVTableHeaderView? {
@@ -369,6 +372,7 @@ final class CSVGridCoordinator: NSObject, NSTableViewDataSource, NSTableViewDele
         cell.isColumnSelected = displayedColumns.contains(column)
         guard let textField = cell.textField else { return }
         textField.stringValue = presenter.cell(row: row, column: column)
+        cell.isLink = presenter.link(row: row, column: column) != nil
         textField.alignment = presenter.alignment(row: row, column: column)
         textField.isEditable = isEditable
         textField.isSelectable = isEditable

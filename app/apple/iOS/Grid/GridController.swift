@@ -71,7 +71,8 @@ final class GridController: NSObject, UICollectionViewDataSource {
                        row: indexPath.section,
                        alternating: alternatingRows,
                        rowHeight: rowHeight,
-                       highlight: highlight(displayRow: indexPath.section, column: indexPath.item))
+                       highlight: highlight(displayRow: indexPath.section, column: indexPath.item),
+                       isLink: presenter.link(row: indexPath.section, column: indexPath.item) != nil)
         return cell
     }
 
