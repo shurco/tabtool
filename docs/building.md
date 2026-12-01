@@ -25,6 +25,8 @@ From the repository root:
 ./scripts/app run macos
 ./scripts/app build macos
 ./scripts/app archive macos
+./scripts/app dmg
+./scripts/app release
 ./scripts/app clean
 ./scripts/app version
 ```
@@ -32,6 +34,8 @@ From the repository root:
 - `run macos` — `xcodegen generate`, build, and open the app.
 - `build macos` — build without signing (`CODE_SIGNING_ALLOWED=NO`).
 - `archive macos` — Release archive in `app/apple/build/TabTool.xcarchive`. The script passes `CODE_SIGNING_ALLOWED=NO`, so it produces a verification archive without a team. For the App Store, archive with the team signature (Xcode Organizer or an xcodebuild invocation without that flag).
+- `dmg` — Developer ID signed, notarized, and stapled `app/apple/build/tabtool-<version>-macos.dmg` for GitHub Releases. Needs `APPLE_TEAM_ID`, a Developer ID Application certificate, and `APPLE_NOTARY_PROFILE` (see [release.md](release.md#macos-dmg)).
+- `release` — `dmg`, then uploads it to the GitHub Release of `v<macos.name>`, updates `SHA256SUMS`, and pushes the Homebrew cask.
 - `clean` — removes `app/apple/build`.
 - `version` — shows the version from `app/version.json`.
 

@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# Writes Casks/tabtool.rb into a checkout of github.com/shurco/homebrew-tap
+# from the notarized DMG that ./scripts/app dmg built.
+# Usage: ./scripts/brew-cask <path to homebrew-tap>
+set -euo pipefail
+
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+root="$(cd "${here}/.." && pwd)"
+tap="${1:?Usage: ./scripts/brew-cask <path to homebrew-tap>}"
+
+version="$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["macos"]["name"])' "${root}/app/version.json")"
+dmg="${root}/app/apple/build/tabtool-${version}-macos.dmg"
+if [ ! -f "${dmg}" ]; then
+  echo "No ${dmg}; run ./scripts/app dmg first" >&2
+  exit 1
+fi
+# A DMG without a stapled ticket was not notarized and must not ship.
+xcrun stapler validate "${dmg}" >/dev/null
+sha="$(shasum -a 256 "${dmg}" | cut -d ' ' -f 1)"
+
+mkdir -p "${tap}/Casks"
+cat >"${tap}/Casks/tabtool.rb" <<RUBY
+cask "tabtool" do
+  version "${version}"
+  sha256 "${sha}"
+
+  url "https://github.com/shurco/tabtool/releases/download/v#{version}/tabtool-#{version}-macos.dmg"
+  name "TabTool"
+  desc "CSV editor"
+  homepage "https://github.com/shurco/tabtool"
+
+  livecheck do
+    url :url
+    strategy :github_latest
+  end
+
+  depends_on macos: :sonoma
+
+  app "TabTool.app"
+
+  zap trash: [
+    "~/Library/Application Scripts/app.shurco.tabtool",
+    "~/Library/Containers/app.shurco.tabtool",
+  ]
+end
+RUBY
+echo "Wrote ${tap}/Casks/tabtool.rb (${version}, ${sha})"
