@@ -5,11 +5,11 @@
     "name": "1.0.1"
   },
   "macos": {
-    "build": "4",
-    "name": "1.0.1"
+    "build": "5",
+    "name": "1.0.2"
   },
   "universal": {
-    "build": "2",
-    "name": "1.0.1"
+    "build": "3",
+    "name": "1.0.2"
   }
 }
