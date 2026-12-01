@@ -13,7 +13,7 @@ use crate::{LargeFile, MappedFile};
 ///
 /// GBK is included because no byte of a multi-byte GBK or GB18030 character is
 /// a row break, so rows stay findable even though other ASCII bytes may appear
-/// inside a character.
+/// inside a character. [`validate`] refuses delimiters among those bytes.
 const SCANNABLE_ENCODINGS: [Encoding; 9] = [
     Encoding::Utf8,
     Encoding::MacRoman,
@@ -35,8 +35,10 @@ pub fn is_byte_scannable(encoding: Encoding) -> bool {
 }
 
 /// Returns an error when the scanner cannot handle `configuration`: a refused
-/// encoding, or a separator, quote or escape that is not one ASCII character
-/// (an empty string means the character is absent and is accepted).
+/// encoding, a separator, quote or escape that is not one ASCII character (an
+/// empty string means the character is absent and is accepted), or, for GBK,
+/// one that can also be a trail byte of a Chinese character (`0`-`9`, `@`-`~`,
+/// which covers `\` and `|`).
 pub fn validate(configuration: &CsvConfiguration) -> Result<(), CsvError> {
     if !is_byte_scannable(configuration.encoding) {
         return Err(CsvError::UnsupportedLargeFileEncoding);
@@ -52,7 +54,20 @@ pub fn validate(configuration: &CsvConfiguration) -> Result<(), CsvError> {
     {
         return Err(CsvError::UnsupportedLargeFileDelimiter);
     }
+    if configuration.encoding == Encoding::Gbk
+        && delimiters
+            .iter()
+            .any(|delimiter| delimiter.bytes().any(is_gbk_ascii_trail_byte))
+    {
+        return Err(CsvError::UnsupportedLargeFileDelimiter);
+    }
     Ok(())
+}
+
+/// Whether `byte` can be the second or fourth byte of a GBK or GB18030
+/// character: the scanner would mistake it for a delimiter inside a character.
+fn is_gbk_ascii_trail_byte(byte: u8) -> bool {
+    matches!(byte, b'0'..=b'9' | 0x40..=0x7E)
 }
 
 /// Detects the configuration from the first [`LargeFile::SAMPLE_BYTES`] bytes.

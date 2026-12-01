@@ -191,7 +191,9 @@ layer will use; [Plan 2 boundary](#plan-2-boundary) lists what stops here.
   CP1252/1250/1251/1253/1254, ISO Latin 2 and GBK. UTF-16/32, Shift_JIS,
   EUC-JP and ISO-2022-JP are refused (`UnsupportedLargeFileEncoding`), as are
   a separator, quote or escape that is not one ASCII byte or empty
-  (`UnsupportedLargeFileDelimiter`).
+  (`UnsupportedLargeFileDelimiter`). In GBK, `0`-`9` and `@`-`~` (which
+  covers `\` and `|`) are refused too: they can be a trail byte of a Chinese
+  character, which the byte scanner would take for a delimiter.
 - `LargeFileIndexer` scans on a background thread and publishes the growing
   `RowIndex` after every step. The first step is enough to show the first
   rows; rows whose end is not yet known stay hidden. The index keeps one

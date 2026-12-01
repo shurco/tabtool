@@ -109,7 +109,7 @@ Typed errors: `cannotDecodeData`, `malformedQuotedField`, `quoteInUnquotedField`
 Files at or above the large file threshold (a setting; default 100 MiB = 104,857,600 bytes; options 25, 50, 100, 250, 500, and 1024 MiB) open in large file mode: the file is memory-mapped and indexed in the background instead of being parsed into memory. The rules above apply with these differences.
 
 - Encodings: UTF-8, Windows Latin 1/2 (CP1252/CP1250), MacRoman, ISO Latin 2, Cyrillic (CP1251), Greek (CP1253), Turkish (CP1254), and GBK. UTF-16/32, Shift_JIS, EUC-JP, and ISO-2022-JP are refused with "This encoding cannot be opened in large file mode"; convert the file to UTF-8. The same applies when one of them is chosen in the format bar.
-- The separator, quote, and escape must each be one ASCII character (or empty for quote and escape).
+- The separator, quote, and escape must each be one ASCII character (or empty for quote and escape). In GBK, digits and the characters `@` to `~` (including `\` and `|`) are refused too, because they can also be the second byte of a Chinese character.
 - Rows break at LF, CR, and CRLF only. U+0085, U+2028, and U+2029 are ordinary characters in large file mode (the in-memory reader treats them as line breaks).
 - Format detection reads the first 1 MiB, cut back to the last row break outside quotes, and that sample must parse strictly or the file does not open. Later rows are indexed by quote parity and never stop the scan: a group of 64 rows that does not parse is shown with each row as one raw-text cell, and rows with bytes that are invalid in the encoding are shown with replacement characters. Neither can be edited.
 - At most 2,048 columns are shown; wider rows keep their extra fields in the file untouched.
