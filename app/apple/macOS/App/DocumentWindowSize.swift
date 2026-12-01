@@ -36,6 +36,14 @@ enum DocumentWindowSize {
                 save(window)
             }
         }
+        // With several windows open, the window closed last sets the size.
+        _ = center.addObserver(forName: NSWindow.willCloseNotification, object: nil, queue: .main) { note in
+            nonisolated(unsafe) let window = note.object as? NSWindow
+            MainActor.assumeIsolated {
+                guard let window else { return }
+                save(window)
+            }
+        }
     }
 
     @MainActor
