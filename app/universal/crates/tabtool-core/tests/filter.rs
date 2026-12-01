@@ -368,3 +368,54 @@ fn empty_regex_is_valid_but_never_active() {
         (0..NAMES.len()).collect::<Vec<_>>()
     );
 }
+
+#[test]
+fn a_stopped_scan_returns_none() {
+    let rows: Vec<Vec<String>> = (0..10_000).map(|row| vec![row.to_string()]).collect();
+    let table = CsvTable::from_rows(rows, None, 1);
+    let filter = RowFilter {
+        criteria: vec![criterion(
+            Some(table.columns[0].id),
+            FilterOperator::Contains,
+            "1",
+        )],
+    };
+
+    assert_eq!(filter.matching_rows_until(&table, ".", |_| true), None);
+
+    // Asked before the only wave and once at the end.
+    let mut checks = Vec::new();
+    assert_eq!(
+        filter.matching_rows_until(&table, ".", |scanned| {
+            checks.push(scanned);
+            scanned > 0
+        }),
+        None
+    );
+    assert_eq!(checks, vec![0, 10_000]);
+
+    let mut last = 0;
+    let all = filter.matching_rows_until(&table, ".", |scanned| {
+        last = scanned;
+        false
+    });
+    assert_eq!(all, Some(filter.matching_rows(&table, ".")));
+    assert_eq!(last, 10_000);
+}
+
+#[test]
+fn an_unstopped_scan_matches_matching_rows() {
+    let table = make_table();
+    let filter = RowFilter {
+        criteria: vec![criterion(
+            Some(table.columns[0].id),
+            FilterOperator::Contains,
+            "a",
+        )],
+    };
+
+    assert_eq!(
+        filter.matching_rows_until(&table, ".", |_| false),
+        Some(filter.matching_rows(&table, "."))
+    );
+}

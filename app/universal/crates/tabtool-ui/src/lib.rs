@@ -26,6 +26,7 @@ pub mod about;
 pub mod document;
 pub mod export;
 pub mod filter;
+pub mod find;
 pub mod fonts;
 mod format_options;
 pub mod grid;

@@ -115,6 +115,10 @@ pub fn menus(
             entry(MenuAction::Paste, capabilities.paste),
             entry(MenuAction::DeleteSelection, capabilities.delete),
             entry(MenuAction::SelectAll, capabilities.select_all),
+            entry(MenuAction::Find, capabilities.find),
+            entry(MenuAction::FindNext, capabilities.find_again),
+            entry(MenuAction::FindPrevious, capabilities.find_again),
+            entry(MenuAction::GoToRow, capabilities.find),
         ],
     };
     let table = MenuGroup {
@@ -191,6 +195,10 @@ fn action_label_key(action: MenuAction) -> &'static str {
         MenuAction::Paste => "Paste",
         MenuAction::DeleteSelection => "Delete",
         MenuAction::SelectAll => "Select All",
+        MenuAction::Find => "Find…",
+        MenuAction::FindNext => "Find Next",
+        MenuAction::FindPrevious => "Find Previous",
+        MenuAction::GoToRow => "Go to Row…",
         MenuAction::AddRowAbove => "Add Row Above",
         MenuAction::AddRowBelow => "Add Row Below",
         MenuAction::AddColumnLeft => "Add Column Left",

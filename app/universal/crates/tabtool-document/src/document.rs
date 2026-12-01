@@ -7,6 +7,7 @@ use std::sync::Arc;
 use tabtool_core::{CsvConfiguration, CsvTable, LineEnding};
 
 use crate::filter_model::RowFilterModel;
+use crate::find::FindModel;
 use crate::large_save::LargeSaveJob;
 use crate::large_state::LargeState;
 use crate::snapshot::DocumentSnapshot;
@@ -47,6 +48,7 @@ pub struct Document {
     pub(crate) selection: GridSelection,
     pub(crate) active_sort: Option<ActiveSort>,
     pub(crate) row_filter: RowFilterModel,
+    pub(crate) find: FindModel,
     pub(crate) undo_entries: Vec<UndoEntry>,
     pub(crate) redo_entries: Vec<UndoEntry>,
     pub(crate) file_path: Option<PathBuf>,
@@ -98,6 +100,7 @@ impl Document {
             selection: GridSelection::default(),
             active_sort: None,
             row_filter: RowFilterModel::default(),
+            find: FindModel::default(),
             undo_entries: Vec::new(),
             redo_entries: Vec::new(),
             file_path: None,
@@ -142,6 +145,8 @@ impl Document {
     /// sites that switch to a new in-memory document reset it themselves, and a
     /// failed large open keeps it.
     pub(crate) fn clear_large_state(&mut self) {
+        self.row_filter.cancel_job();
+        self.find.cancel_job();
         self.large = None;
         self.large_status = LargeStatus::None;
     }
@@ -188,16 +193,30 @@ mod tests {
     }
 
     #[test]
-    fn large_documents_cannot_filter_or_toggle_the_bar() {
+    fn indexed_large_documents_can_filter_and_toggle_the_bar() {
         let mut document = large_document();
         assert!(document.table().is_none());
         assert!(document.is_large_mode());
         assert_eq!(document.phase(), &DocumentPhase::Ready);
 
-        assert!(!document.can_filter());
+        assert!(document.can_filter());
 
         document.toggle_filter_bar();
+        assert!(document.row_filter().is_bar_visible);
+    }
+
+    #[test]
+    fn large_documents_without_a_ready_source_cannot_filter_or_toggle_the_bar() {
+        let mut document = Document::new(CsvConfiguration::default());
+        document.large_intent = true;
+        document.table = None;
+        assert!(!document.can_filter());
+        document.toggle_filter_bar();
         assert!(!document.row_filter().is_bar_visible);
+
+        let mut stale = large_document();
+        stale.large_status = LargeStatus::Stale { appended: true };
+        assert!(!stale.can_filter());
     }
 
     #[test]

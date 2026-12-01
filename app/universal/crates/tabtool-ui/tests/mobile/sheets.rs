@@ -1396,16 +1396,22 @@ fn the_filters_sheet_shows_the_row_count() {
 }
 
 #[test]
-fn the_filters_sheet_is_not_available_in_large_mode() {
+fn the_filters_sheet_waits_for_indexing_in_large_mode() {
     let directory = TempDir::new().expect("a temporary directory");
-    let document = crate::support::large_document(&directory);
+    let mut document = crate::support::large_document(&directory);
+    assert!(document.can_filter());
+    document.force_indexing_state_for_test(0.5);
+    document.poll_large_indexing();
     assert!(!document.can_filter());
     let mut fixture = FiltersFixture::new(document);
     fixture.run();
 
     assert!(
         fixture
-            .query_by_label(tr(EN, "Not available in large file mode."))
+            .query_by_label(tr(
+                EN,
+                "Wait for indexing to finish, or reload the file if it changed on disk."
+            ))
             .is_some()
     );
     assert!(

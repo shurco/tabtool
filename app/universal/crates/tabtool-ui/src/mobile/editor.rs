@@ -5,7 +5,7 @@
 //! through [`TouchTextInput`]; the editor places it over the cell, waits for
 //! the commit and then runs any action that arrived during the edit.
 
-use egui::{Frame, Panel, Ui};
+use egui::{Frame, Margin, Panel, Rect, Ui};
 use tabtool_core::Locale;
 use tabtool_document::{Document, LargeStatus};
 use tabtool_i18n::Language;
@@ -13,11 +13,13 @@ use tabtool_i18n::Language;
 use super::editor_chrome::touch_options;
 use super::editor_session::EditorSession;
 use super::editor_state::{MobileEditorState, PendingWork};
+use super::find_bar::find_bar;
+use super::sheets::SheetStyle;
 use super::{
     AccessoryAction, FoldRegion, MobileMetrics, MobileToolbar, MobileToolbarResponse,
     TouchTextInput, actions_for, editor_accessory,
 };
-use crate::document::{LargeUiAction, can_export, enabled_filter_count};
+use crate::document::{LargeUiAction, can_export, enabled_filter_count, reveal_find_target};
 use crate::grid::{
     Clipboard, GridAction, GridAppearance, GridEditRequest, GridOptions, GridPresenter, GridState,
     GridView,
@@ -84,6 +86,7 @@ impl MobileEditor<'_> {
         });
 
         self.show_toolbar(ui, &options, &mut response);
+        self.show_find_bar(ui, &options);
 
         let editing = self.editor_state.editing.is_some();
         let status = self.document.large_status();
@@ -125,6 +128,7 @@ impl MobileEditor<'_> {
             self.show_actions(ui, &actions, &options);
         }
 
+        reveal_find_target(self.document, self.state);
         let (grid_actions, request) = self.show_grid(ui, &options);
         let mut work = PendingWork {
             actions: grid_actions,
@@ -188,6 +192,7 @@ impl MobileEditor<'_> {
                     .export(can_export(self.document))
                     .share(self.document.file_path().is_some())
                     .large(self.document.is_large_mode())
+                    .find(self.document.can_find())
                     .show(ui)
             })
             .inner;
@@ -211,6 +216,32 @@ impl MobileEditor<'_> {
             toolbar.redo = false;
         }
         response.toolbar.merge(toolbar);
+    }
+
+    fn show_find_bar(&mut self, ui: &mut Ui, options: &GridOptions) {
+        if !self.document.can_find() || !self.document.find().is_bar_visible() {
+            self.editor_state.find_rects = [Rect::NOTHING; 2];
+            return;
+        }
+        let style = SheetStyle::new(self.metrics, self.language);
+        let bar = Panel::top("mobile-editor-find")
+            .frame(
+                Frame::new()
+                    .fill(current(ui.ctx()).colors.header_background)
+                    .inner_margin(Margin::symmetric(8, 6)),
+            )
+            .show_separator_line(true)
+            .show(ui, |ui| find_bar(ui, style, self.document, self.locale))
+            .inner;
+        self.editor_state.find_rects = bar.rects;
+        let work = PendingWork {
+            open_find: bar.open,
+            find: bar.action,
+            ..PendingWork::default()
+        };
+        if !work.is_empty() {
+            self.with_session(options, |session| session.submit(work));
+        }
     }
 
     fn run_accessory(&mut self, action: AccessoryAction, options: &GridOptions) {
