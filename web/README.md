@@ -5,7 +5,7 @@ The marketing site for [TabTool](../README.md), built with SvelteKit and prerend
 ## What is here
 
 - `/` — overview: hero, measured numbers, features, demo video, real screenshots, open-source ask, platforms, comparison index, FAQ.
-- `/download/` — App Store badges for macOS and iOS, direct GitHub Release file buttons (per architecture) for Windows, Linux, and Android, requirements, and build-from-source instructions.
+- `/download/` — App Store badges for macOS and iOS, the macOS DMG button and the Homebrew command (`brew install --cask shurco/tap/tabtool`), direct GitHub Release file buttons (per architecture) for Windows, Linux, and Android, requirements, and build-from-source instructions. The DMG button links `tabtool-<releaseVersion>-macos.dmg`, which `./scripts/app release` uploads after the tag run; deploy the site after that, or the button returns 404.
 - `/vs/` and `/vs/<slug>/` — five comparison pages: TableTool (TablePlus), the original open-source TableTool, Modern CSV, CSViewer, Tablecruncher.
 - `/guides/` and `/guides/<slug>/` — practical CSV guides; first one: CSV file too large for Excel on Mac. Guide data lives in `src/lib/guides.ts`.
 - `/faq/` — the full FAQ, also emitted as `FAQPage` structured data.

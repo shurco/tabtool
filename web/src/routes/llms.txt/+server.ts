@@ -25,13 +25,14 @@ are no formulas, styles, charts, or pivot tables.
 - Windows, Linux, and Android downloads: ${site.releases}
 - App Store (iPhone and iPad): ${site.appStore.ios}
 - Mac App Store: ${site.appStore.mac}
+- macOS DMG: ${site.releases} (notarized); Homebrew: brew install --cask shurco/tap/tabtool
 - License: MIT
 
 ## Facts
 
 - Price: free.
 - Platforms: macOS 14 or later; iOS 17 or later on iPhone and iPad; Windows 10 or 11 (x64, ARM64); Linux with glibc 2.35+ (x86_64, aarch64); Android 8.0 or later.
-- Distribution: App Store for macOS and iOS. GitHub Releases for Windows (zip), Linux (tar.gz), and Android (signed APK), with SHA256SUMS. The Windows and Linux archives are not code-signed.
+- Distribution: App Store for macOS and iOS. GitHub Releases for macOS (notarized DMG, also as the Homebrew cask shurco/tap/tabtool), Windows (zip), Linux (tar.gz), and Android (signed APK), with SHA256SUMS. The Windows and Linux archives are not code-signed.
 - Benchmark file: 5 GiB, 68.2 million rows, 8 columns; full index 1.97 seconds, 43 MiB.
 - Release app: 5 GiB, 77.7 million rows; full index 2.7 seconds, about 91 MB.
 - Save with one edit: 6.3 seconds for the 5 GiB file, streamed with progress and cancel.
